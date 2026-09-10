@@ -1,5 +1,10 @@
 import { notify } from "./notify";
 
+// Steam shortcuts are the only entry point we want. Desktop entries clutter
+// both the desktop and the application menu, so we stop asking Steam to
+// create them. Set this to true to bring the desktop shortcuts back.
+const CREATE_DESKTOP_SHORTCUTS = false;
+
 const collectionLocks = new Map<string, Promise<any>>();
 
 async function withCollectionLock(collectionName: string, fn: () => Promise<any>) {
@@ -101,8 +106,10 @@ export async function createShortcut(game: any) {
 
 
 
-  await SteamClient.Apps.CreateDesktopShortcutForApp(appId);
-  console.log("Desktop shortcut created for shortcut:", appId);
+  if (CREATE_DESKTOP_SHORTCUTS) {
+    await SteamClient.Apps.CreateDesktopShortcutForApp(appId);
+    console.log("Desktop shortcut created for shortcut:", appId);
+  }
 
   // -------- Sort As --------
   if (Launcher && typeof Launcher === "string" && Launcher.trim().length > 0) {

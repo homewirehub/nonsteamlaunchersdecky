@@ -3,7 +3,16 @@ import re
 import shlex
 import decky_plugin
 
+# Steam shortcuts are the only entry point we want. Writing .desktop files
+# clutters both the desktop and the application menu, so the whole desktop
+# entry step is switched off. Set this to True to bring back the desktop
+# entries with their "Standalone or with Steam?" launcher dialog.
+CREATE_DESKTOP_SHORTCUTS = False
+
 def create_exec_line_from_entry(logged_in_home, new_entry):
+    if not CREATE_DESKTOP_SHORTCUTS:
+        return None
+
     try:
         appname = new_entry.get('appname')
         exe_path = new_entry.get('exe')
