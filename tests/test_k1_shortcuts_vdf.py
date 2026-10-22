@@ -76,7 +76,8 @@ def load_scanner_env(home):
         "steamid3": STEAMID3,
         "_shortcuts_vdf_error": False,
     }
-    exec(extract(SCANNER, {"ShortcutsVdfError", "check_if_shortcut_exists"}), g)
+    exec(extract(SCANNER, {"ShortcutsVdfError", "check_if_shortcut_exists",
+                            "normalize_shortcut_exe", "normalize_shortcut_dir", "normalize_shortcut_options"}), g)
     return g
 
 

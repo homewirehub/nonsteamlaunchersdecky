@@ -94,77 +94,76 @@ def extract(path, names):
     return compile(ast.Module(body=nodes, type_ignores=[]), path, "exec")
 
 
-class FakeRequestException(Exception):
-    pass
-
-
-class FakeResponse:
-    def __init__(self, payload):
-        self.payload = payload
-        self.status_code = 200
-
-    def raise_for_status(self):
-        pass
-
-    def json(self):
-        return self.payload
-
-
-def make_fake_requests(get_impl):
-    return types.SimpleNamespace(
-        get=get_impl,
-        exceptions=types.SimpleNamespace(
-            RequestException=FakeRequestException,
-            Timeout=type("Timeout", (FakeRequestException,), {}),
-        ),
-    )
-
-
-def load_download_artwork(get_impl):
+def load_download_artwork(first_asset_impl, urlopen_impl, tmp_home):
+    """download_artwork talks to SteamGridDB through first_asset() and
+    urllib since the upstream 1.3.83 rewrite; both are replaced by fakes."""
+    import urllib.error
     from base64 import b64encode
+    log = lambda *a, **kw: None
+    fake_urllib = types.SimpleNamespace(
+        request=types.SimpleNamespace(Request=FakeRequest, urlopen=urlopen_impl),
+        error=urllib.error,
+    )
     g = {
         "os": os,
         "b64encode": b64encode,
-        "decky_plugin": make_decky_stub(),
-        "requests": make_fake_requests(get_impl),
-        "proxy_url": "https://proxy.invalid/api",
-        "HTTP_TIMEOUT": (5, 30),
-        "HTTP_TIMEOUT_SLOW": (5, 90),
-        "logged_in_home": "/tmp/nonexistent-home",
+        "urllib": fake_urllib,
+        "SSL_CONTEXT": None,
+        "first_asset": first_asset_impl,
+        "get_file_name": lambda art_type, game_id, dimensions=None: f"{game_id}_{art_type}.png",
+        "file_exists_with_any_ext": lambda path: False,
+        "sgdb_log": log,
+        "sgdb_warning": log,
+        "sgdb_error": log,
+        "logged_in_home": tmp_home,
         "steamid3": "12345",
     }
     exec(extract(SCANNER, {"download_artwork"}), g)
     return g["download_artwork"]
 
 
+class FakeRequest:
+    def __init__(self, url):
+        self.url = url
+
+    def add_header(self, key, value):
+        pass
+
+
 def test_download_artwork():
+    import tempfile
+    import urllib.error
+
     def timeout_everything(*a, **kw):
-        raise FakeRequestException("simulated timeout")
+        raise urllib.error.URLError("simulated timeout")
 
-    da = load_download_artwork(timeout_everything)
-    check("API timeout (logos) -> None, no raise", da(42, "logos") is None)
-    check("API timeout (icons) -> (None, None), no raise", da(42, "icons") == (None, None))
+    with tempfile.TemporaryDirectory() as home:
+        # first_asset() swallows API errors itself and reports "nothing found"
+        da = load_download_artwork(lambda *a, **kw: None, timeout_everything, home)
+        check("API failure (logos) -> None, no raise", da(42, "logos") is None)
+        check("API failure (icons) -> (None, None), no raise", da(42, "icons") == (None, None))
 
-    def api_ok_image_get(url, **kw):
-        if url.startswith("https://proxy.invalid/"):
-            return FakeResponse({"data": [{"thumb": "https://cdn.invalid/thumb.png"}]})
-        raise FakeRequestException("simulated timeout")
+        asset = {"url": "https://cdn.invalid/thumb.png", "mime": "image/png"}
+        da = load_download_artwork(lambda *a, **kw: asset, timeout_everything, home)
+        check("image timeout (logos) -> None, no raise", da(42, "logos") is None)
+        result = da(42, "icons")
+        check(
+            "image timeout (icons) -> 2-tuple for unpacking",
+            isinstance(result, tuple) and len(result) == 2,
+            repr(result),
+        )
+        icon, icon_path = result
+        check("image timeout (icons) -> (None, None)", icon is None and icon_path is None)
 
-    da = load_download_artwork(api_ok_image_get)
-    check("image timeout (logos) -> None, no raise", da(42, "logos") is None)
-    result = da(42, "icons")
-    check(
-        "image timeout (icons) -> 2-tuple for unpacking",
-        isinstance(result, tuple) and len(result) == 2,
-        repr(result),
-    )
-    icon, icon_path = result
-    check("image timeout (icons) -> (None, None)", icon is None and icon_path is None)
+        da = load_download_artwork(lambda *a, **kw: {"mime": "image/png"}, timeout_everything, home)
+        check("artwork entry without url -> skipped, None", da(42, "logos") is None)
 
-    da = load_download_artwork(
-        lambda url, **kw: FakeResponse({"data": [{"no_thumb_key": True}]})
-    )
-    check("artwork entry without thumb -> skipped, None", da(42, "logos") is None)
+        def urlopen_records_timeout(request, timeout=None, context=None):
+            check("artwork download passes a timeout", timeout is not None, repr(timeout))
+            raise urllib.error.URLError("stop after the check")
+
+        da = load_download_artwork(lambda *a, **kw: asset, urlopen_records_timeout, home)
+        da(42, "heroes")
 
 
 def test_add_launchers_tracking():

@@ -5,7 +5,6 @@ export type Settings = {
   autoscan: boolean;
   customSites: string;
   playtimeEnabled: boolean;
-  thememusicEnabled: boolean;
   removeShortcutOnUninstall: boolean;
   // Off by default: this scanner guesses from folder contents instead of
   // reading a launcher database, so the user opts in explicitly.
@@ -19,7 +18,6 @@ export const useSettings = (serverApi: ServerAPI) => {
     autoscan: false,
     customSites: "",
     playtimeEnabled: true,
-    thememusicEnabled: true,
     removeShortcutOnUninstall: false,
     localGamesEnabled: false,
     localGamesPath: "",
@@ -69,10 +67,6 @@ export const useSettings = (serverApi: ServerAPI) => {
     updateSettings('playtimeEnabled', value);
   }
 
-  function setThemeMusicEnabled(value: Settings['thememusicEnabled']) {
-    updateSettings('thememusicEnabled', value);
-  }
-
   function setRemoveShortcutOnUninstall(value: Settings['removeShortcutOnUninstall']) {
     updateSettings('removeShortcutOnUninstall', value);
   }
@@ -90,7 +84,6 @@ export const useSettings = (serverApi: ServerAPI) => {
     setAutoScan,
     setCustomSites,
     setPlaytimeEnabled,
-    setThemeMusicEnabled,
     setRemoveShortcutOnUninstall,
     setLocalGamesEnabled,
     setLocalGamesPath,
