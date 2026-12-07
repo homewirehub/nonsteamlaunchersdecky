@@ -894,12 +894,29 @@ class Plugin:
         if current_steamid:
             try:
                 steamid3 = int(current_steamid) - 76561197960265728
-                if f'export steamid3={steamid3}' not in existing_lines:
-                    with open(env_vars_file, "a", encoding="utf-8") as file:
-                        file.write(f'export steamid3={steamid3}\n')
-                    decky_plugin.logger.info(f"Set steamid3={steamid3} in {env_vars_file}")
+                wanted = f'export steamid3={steamid3}'
+                # env_vars is read line by line and the LAST steamid3 wins.
+                # Appending whenever the exact line was missing left one
+                # line per account ever logged in; after switching back,
+                # the stale account came last and every scan compared
+                # against that account's shortcuts.vdf - which does not
+                # exist, so every game was created a second time. Keep
+                # exactly one steamid3 line, for the current account.
+                steamid_lines = [l for l in existing_lines
+                                 if l.startswith('export steamid3=') or l.startswith('steamid3=')]
+                if steamid_lines != [wanted]:
+                    from py_modules.lib.get_env_vars import write_env_vars_atomically
+                    with open(env_vars_file, "r", encoding="utf-8") as file:
+                        raw_lines = file.readlines()
+                    kept = [l for l in raw_lines
+                            if not (l.strip().startswith('export steamid3=') or l.strip().startswith('steamid3='))]
+                    if kept and not kept[-1].endswith('\n'):
+                        kept[-1] += '\n'
+                    kept.append(wanted + '\n')
+                    write_env_vars_atomically(env_vars_file, kept)
+                    decky_plugin.logger.info(f"Set steamid3={steamid3} in {env_vars_file} (replaced {len(steamid_lines)} earlier line(s))")
                 else:
-                    decky_plugin.logger.info(f"steamid3={steamid3} already exists in {env_vars_file}")
+                    decky_plugin.logger.info(f"steamid3={steamid3} already set in {env_vars_file}")
             except Exception as e:
                 decky_plugin.logger.error(f"Error converting SteamID to steamid3: {e}")
 

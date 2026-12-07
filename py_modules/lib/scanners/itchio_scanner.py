@@ -84,6 +84,16 @@ def itchio_games_scanner(logged_in_home, itchio_launcher, create_new_entry):
             exe_path = "\"" + os.path.join(base_path_linux, executable).replace("\\", "/") + "\""
             start_dir = "\"" + base_path_linux + "\""
             launchoptions = "STEAM_COMPAT_DATA_PATH=\"" + logged_in_home + "/.local/share/Steam/steamapps/compatdata/" + itchio_launcher + "/\" %command%"
+        # itch only re-verdicts a cave when the game is launched or
+        # verified in the itch app. After an update the stored candidate can
+        # still name the previous build's folder, which the update removed.
+        # A shortcut to it could not start. Keep tracking the game (it is
+        # installed, so the removal counter must not advance) but create
+        # nothing for it.
+        if not os.path.isfile(exe_path.strip('"')):
+            decky_plugin.logger.warning(f"Executable for {game_title} not found ({exe_path}); itch verdict is stale. Skipping shortcut creation.")
+            track_game(game_title, "itch.io")
+            continue
         create_new_entry(exe_path, game_title, launchoptions, start_dir, "itch.io")
         track_game(game_title, "itch.io")
         time.sleep(0.1)
