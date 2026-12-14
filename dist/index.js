@@ -2647,20 +2647,25 @@
           window.SP_REACT.createElement(deckyFrontendLib.PanelSection, { title: "Game Scanner" },
               window.SP_REACT.createElement(deckyFrontendLib.PanelSectionRow, { style: { fontSize: "12px", marginBottom: "10px" } }, "NSL can automatically detect, add or remove shortcuts for the games you install or uninstall in your non-steam launchers in real time, track playtime, auto download boot videos and play game theme music. Below, you can enable automatic scanning or trigger a manual scan. During a manual scan only, your game saves will be backed up here: /home/deck/NSLGameSaves."),
               window.SP_REACT.createElement(deckyFrontendLib.PanelSectionRow, { style: { fontSize: "12px", marginBottom: "10px" } }, "The NSLGameScanner currently supports Epic Games Launcher, Ubisoft Connect, Gog Galaxy, The EA App, Battle.net, Amazon Games, Itch.io, Legacy Games, VK Play, HoYoPlay, Game Jolt Client, Minecraft Launcher, IndieGala Client, STOVE Client, Glyphlink and Humble Bundle as well as Chrome Bookmarks for Xbox Game Pass, GeForce Now, Amazon Luna, Boosteroid & WebRcade games, The Native Linux NVIDIA GeForce NOW App by favoriting the game \"\u2665\", Waydroid Applications and Native Xbox App Games on Windows OS."),
-              window.SP_REACT.createElement(deckyFrontendLib.ToggleField, { label: "Auto Scan Games", checked: settings.autoscan, onChange: (value) => {
-                      setAutoScan(value);
-                      if (value === true) {
-                          console.log(`Autoscan is ${settings.autoscan}`);
-                          autoscan();
-                      }
-                  }, disabled: isAutoScanDisabled }),
-              window.SP_REACT.createElement(deckyFrontendLib.ButtonItem, { layout: "below", onClick: handleScanClick, disabled: isLoading || settings.autoscan }, isLoading ? 'Scanning...' : 'Manual Scan'),
-              window.SP_REACT.createElement(deckyFrontendLib.ToggleField, { label: "Playtime", checked: settings.playtimeEnabled, onChange: (value) => {
-                      setPlaytimeEnabled(value);
-                      if (value)
-                          initRealPlaytime(true);
-                  } }),
-              window.SP_REACT.createElement(deckyFrontendLib.ToggleField, { label: "Local Games (~/Games)", description: "Also add Windows games that are already unpacked in ~/Games. Unlike the launcher scanners this one has no database to read and decides from the folder contents, so folders without a usable .exe are skipped. Delete a game's folder and its shortcut is removed on a later scan.", checked: settings.localGamesEnabled, onChange: (value) => setLocalGamesEnabled(value) })),
+              window.SP_REACT.createElement(deckyFrontendLib.PanelSectionRow, null,
+                  window.SP_REACT.createElement(deckyFrontendLib.ToggleField, { label: "Auto Scan Games", checked: settings.autoscan, onChange: (value) => {
+                          setAutoScan(value);
+                          if (value === true) {
+                              console.log(`Autoscan is ${settings.autoscan}`);
+                              autoscan();
+                          }
+                      }, disabled: isAutoScanDisabled })),
+              window.SP_REACT.createElement(deckyFrontendLib.PanelSectionRow, null,
+                  window.SP_REACT.createElement(deckyFrontendLib.ButtonItem, { layout: "below", onClick: handleScanClick, disabled: isLoading || settings.autoscan }, isLoading ? 'Scanning...' : 'Manual Scan')),
+              window.SP_REACT.createElement(deckyFrontendLib.PanelSectionRow, null,
+                  window.SP_REACT.createElement(deckyFrontendLib.ToggleField, { label: "Playtime", checked: settings.playtimeEnabled, onChange: (value) => {
+                          setPlaytimeEnabled(value);
+                          if (value)
+                              initRealPlaytime(true);
+                      } })),
+              window.SP_REACT.createElement(deckyFrontendLib.PanelSectionRow, null,
+                  window.SP_REACT.createElement(deckyFrontendLib.ToggleField, { label: "Local Games (~/Games)", checked: settings.localGamesEnabled, onChange: (value) => setLocalGamesEnabled(value) })),
+              window.SP_REACT.createElement(deckyFrontendLib.PanelSectionRow, { style: { fontSize: "12px", marginBottom: "10px" } }, "Local Games also adds Windows games that are already unpacked in ~/Games. There is no launcher database to read, so folders without a usable .exe are skipped. Delete a game's folder and its shortcut is removed on a later scan.")),
           window.SP_REACT.createElement(deckyFrontendLib.PanelSection, { title: "For Support and Donations" },
               window.SP_REACT.createElement("div", { style: {
                       backgroundColor: "transparent",

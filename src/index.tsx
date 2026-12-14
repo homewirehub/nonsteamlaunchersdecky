@@ -235,36 +235,46 @@ const Content: VFC<{ serverAPI: ServerAPI }> = ({ serverAPI }) => {
           The NSLGameScanner currently supports Epic Games Launcher, Ubisoft Connect, Gog Galaxy, The EA App, Battle.net, Amazon Games, Itch.io, Legacy Games, VK Play, HoYoPlay, Game Jolt Client, Minecraft Launcher, IndieGala Client, STOVE Client, Glyphlink and Humble Bundle as well as Chrome Bookmarks for Xbox Game Pass, GeForce Now, Amazon Luna, Boosteroid & WebRcade games, The Native Linux NVIDIA GeForce NOW App by favoriting the game "♥", Waydroid Applications and Native Xbox App Games on Windows OS.
         </PanelSectionRow>
 
-        <ToggleField
-          label="Auto Scan Games"
-          checked={settings.autoscan}
-          onChange={(value) => {
-            setAutoScan(value);
-            if (value === true) {
-              console.log(`Autoscan is ${settings.autoscan}`);
-              autoscan();
-            }
-          }}
-          disabled={isAutoScanDisabled}
-        />
-        <ButtonItem layout="below" onClick={handleScanClick} disabled={isLoading || settings.autoscan}>
-          {isLoading ? 'Scanning...' : 'Manual Scan'}
-        </ButtonItem>
-        <ToggleField
-          label="Playtime"
-          checked={settings.playtimeEnabled}
-          onChange={(value) => {
-            setPlaytimeEnabled(value);
-            if (value) initRealPlaytime(true);
-          }}
-        />
-        <ToggleField
-          label="Local Games (~/Games)"
-          description="Also add Windows games that are already unpacked in ~/Games. Unlike the launcher scanners this one has no database to read and decides from the folder contents, so folders without a usable .exe are skipped. Delete a game's folder and its shortcut is removed on a later scan."
-          checked={settings.localGamesEnabled}
-          onChange={(value) => setLocalGamesEnabled(value)}
-        />
-
+        <PanelSectionRow>
+          <ToggleField
+            label="Auto Scan Games"
+            checked={settings.autoscan}
+            onChange={(value) => {
+              setAutoScan(value);
+              if (value === true) {
+                console.log(`Autoscan is ${settings.autoscan}`);
+                autoscan();
+              }
+            }}
+            disabled={isAutoScanDisabled}
+          />
+        </PanelSectionRow>
+        <PanelSectionRow>
+          <ButtonItem layout="below" onClick={handleScanClick} disabled={isLoading || settings.autoscan}>
+            {isLoading ? 'Scanning...' : 'Manual Scan'}
+          </ButtonItem>
+        </PanelSectionRow>
+        <PanelSectionRow>
+          <ToggleField
+            label="Playtime"
+            checked={settings.playtimeEnabled}
+            onChange={(value) => {
+              setPlaytimeEnabled(value);
+              if (value) initRealPlaytime(true);
+            }}
+          />
+        </PanelSectionRow>
+        <PanelSectionRow>
+          <ToggleField
+            label="Local Games (~/Games)"
+            checked={settings.localGamesEnabled}
+            onChange={(value) => setLocalGamesEnabled(value)}
+          />
+        </PanelSectionRow>
+        <PanelSectionRow style={{ fontSize: "12px", marginBottom: "10px" }}>
+          Local Games also adds Windows games that are already unpacked in ~/Games. There is no launcher database to read, so
+          folders without a usable .exe are skipped. Delete a game's folder and its shortcut is removed on a later scan.
+        </PanelSectionRow>
       </PanelSection>
 
       <PanelSection title="For Support and Donations">
