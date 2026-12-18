@@ -149,6 +149,13 @@
       const formattedExe = exe;
       const formattedStartDir = StartDir;
       const launchOptions = LaunchOptions;
+      // An NSL fix changed this launcher's target or launch options: update the existing shortcut in place
+      if (game.Update) {
+          SteamClient.Apps.SetShortcutExe(appid, formattedExe);
+          SteamClient.Apps.SetAppLaunchOptions(appid, launchOptions);
+          console.log(`Updated shortcut ${appname} (${appid})`);
+          return true;
+      }
       console.log(`Creating shortcut ${appname}`);
       console.log(`Game details: Name= ${appname}, ID=${appid}, exe=${formattedExe}, StartDir=${formattedStartDir}, launchOptions=${launchOptions}`);
       const appId = await SteamClient.Apps.AddShortcut(appname, formattedExe, formattedStartDir, launchOptions);
@@ -489,7 +496,11 @@
   };
 
   async function handleGameMessage(message) {
-      if (message.Update) {
+      // Two kinds of update records exist: our self-heal for a renamed
+      // executable carries a StartDir and goes to updateShortcut; upstream's
+      // "NSL changed its default target or launch options" record has none
+      // and is applied by the Update branch inside createShortcut.
+      if (message.Update && message.StartDir !== undefined) {
           await updateShortcut(message);
       }
       else {
@@ -839,9 +850,32 @@
               options.filter(option => option.enabled).map(option => option.label).join(', ')),
           window.SP_REACT.createElement(deckyFrontendLib.DialogBody, null,
               window.SP_REACT.createElement(deckyFrontendLib.SteamSpinner, null),
-              window.SP_REACT.createElement("div", { style: { display: 'flex', alignItems: 'center' } },
-                  window.SP_REACT.createElement("div", { ref: logContainerRef, style: { flex: 1, marginRight: '10px', fontSize: 'small', whiteSpace: 'pre-wrap', overflowY: 'auto', maxHeight: '50px', height: '100px' } }, showLog && log),
-                  window.SP_REACT.createElement(deckyFrontendLib.ProgressBarWithInfo, { layout: "inline", bottomSeparator: "none", sOperationText: progress.status, description: progress.description, nProgress: progress.percent, indeterminate: true })),
+              window.SP_REACT.createElement("div", { style: {
+                      display: 'flex',
+                      flexDirection: 'column',
+                      width: '100%',
+                      minWidth: 0,
+                      boxSizing: 'border-box',
+                      gap: '10px'
+                  } },
+                  window.SP_REACT.createElement("div", { ref: logContainerRef, style: {
+                          width: '100%',
+                          boxSizing: 'border-box',
+                          fontSize: 'small',
+                          whiteSpace: 'pre-wrap',
+                          overflowY: 'auto',
+                          overflowX: 'hidden',
+                          maxHeight: '50px',
+                          height: '100px'
+                      } }, showLog && log),
+                  window.SP_REACT.createElement("div", { style: {
+                          width: '100%',
+                          minWidth: 0,
+                          maxWidth: '100%',
+                          boxSizing: 'border-box',
+                          overflow: 'hidden'
+                      } },
+                      window.SP_REACT.createElement(deckyFrontendLib.ProgressBarWithInfo, { layout: "inline", bottomSeparator: "none", sOperationText: progress.status, description: progress.description, nProgress: progress.percent, indeterminate: true }))),
               currentLauncher && (window.SP_REACT.createElement("img", { src: currentLauncher.urlimage, alt: "Overlay", style: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', opacity: 0.5 } })),
               window.SP_REACT.createElement(deckyFrontendLib.DialogButton, { onClick: cancelOperation, style: { width: '25px', margin: 0, padding: '10px' } }, "Back")))) : (window.SP_REACT.createElement(deckyFrontendLib.ModalRoot, { onCancel: closeModal },
           window.SP_REACT.createElement(deckyFrontendLib.DialogHeader, null, "Select Game Launchers"),
@@ -1231,6 +1265,14 @@
           urlimage: 'https://cdn2.steamgriddb.com/hero_thumb/6458ed5e1bb03b8da47c065c2f647b26.jpg'
       },
       {
+          name: 'xodusNexus',
+          label: 'Xodus Nexus',
+          URL: '',
+          streaming: false,
+          enabled: false,
+          urlimage: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTFBrjnf8RbCh_HKlbSS0ZbM8cXb4STnruLcHVOBSfIa-ZogdRHyo1glAs&s=10'
+      },
+      {
           name: 'legacyGames',
           label: 'Legacy Games',
           URL: '',
@@ -1245,6 +1287,14 @@
           streaming: false,
           enabled: false,
           urlimage: 'https://i.pcmag.com/imagery/reviews/044PXMK6FlED1dNwOXkecXV-4.fit_scale.size_1028x578.v1597354669.jpg'
+      },
+      {
+          name: 'purpleLauncher',
+          label: 'PURPLE Launcher',
+          URL: '',
+          streaming: false,
+          enabled: false,
+          urlimage: 'https://media.mmorpg.com/images/heroes/posts/130366.jpg?cb=F126C2B6FD7D56BCC663A19906276745'
       },
       {
           name: 'humbleGames',
@@ -1335,6 +1385,22 @@
           urlimage: 'https://cdn2.steamgriddb.com/thumb/99778cb32ccfe54604d7aa2bc412b367.jpg'
       },
       {
+          name: 'heroicGamesLauncher',
+          label: 'Heroic Games Launcher',
+          URL: '',
+          streaming: false,
+          enabled: false,
+          urlimage: 'https://raw.githubusercontent.com/Heroic-Games-Launcher/HeroicGamesLauncher/main/public/icon.png'
+      },
+      {
+          name: 'prismLauncher',
+          label: 'Prism Launcher',
+          URL: '',
+          streaming: false,
+          enabled: false,
+          urlimage: 'https://raw.githubusercontent.com/PrismLauncher/PrismLauncher/develop/program_info/org.prismlauncher.PrismLauncher.svg'
+      },
+      {
           name: 'gryphlink',
           label: 'Gryphlink',
           URL: '',
@@ -1363,6 +1429,7 @@
           label: 'Hytale',
           URL: '',
           streaming: false,
+          x86Only: true,
           enabled: false,
           urlimage: 'https://cdn2.steamgriddb.com/thumb/8474b278f3d751b0a743e97ff395d23a.jpg'
       },
@@ -1371,6 +1438,7 @@
           label: 'NVIDIA GeForce NOW',
           URL: '',
           streaming: false,
+          x86Only: true,
           enabled: false,
           urlimage: 'https://cdn2.steamgriddb.com/hero_thumb/b2619bbe281deeefea3675dfed719fd7.jpg'
       },
@@ -1409,7 +1477,7 @@
       },
       {
           name: 'fortnite',
-          label: 'Fortnite (xCloud)',
+          label: 'Fortnite',
           URL: 'https://www.xbox.com/en-US/play/games/fortnite/BT5P2X999VH2',
           streaming: true,
           enabled: false,
@@ -1438,6 +1506,14 @@
           streaming: true,
           enabled: false,
           urlimage: 'https://cdn2.steamgriddb.com/thumb/a2ef91e05d923e48e5f1ad1826cb77de.jpg'
+      },
+      {
+          name: 'pokebonk',
+          label: 'Pokébonk',
+          URL: 'https://www.pokebonk.com',
+          streaming: true,
+          enabled: false,
+          urlimage: 'https://retrogems.fr/wp-content/uploads/2026/10/pokebonk-1024x576.jpg'
       },
       {
           name: 'geforceNow',
@@ -1719,210 +1795,155 @@
               window.SP_REACT.createElement(deckyFrontendLib.ProgressBarWithInfo, { layout: "inline", bottomSeparator: "none", sOperationText: progress.status, description: progress.description, nProgress: progress.percent, indeterminate: true })))) : showRestartModal ? (window.SP_REACT.createElement(deckyFrontendLib.ConfirmModal, { strTitle: "Restart Steam", strDescription: "Your notes have been sent successfully! To see the notes in the community, Steam must be restarted. Would you like to restart Steam now?", strOKButtonText: "Restart Steam", strCancelButtonText: "Back", onOK: handleRestartSteam, onCancel: () => setShowRestartModal(false) })) : (window.SP_REACT.createElement(deckyFrontendLib.ConfirmModal, { strTitle: "Send Your Note!", strDescription: `Welcome to #noteSteamLaunchers! By creating a note for your non-Steam game and using the "#nsl" tag at the start of your note, you can share it with the community. All notes from participants will be visible in the "NSL Community Notes" for that specific game. Feel free to give this experimental feature a try! Would you like to send your #nsl note to the community and receive some notes back in return?`, strOKButtonText: "Send Notes", strCancelButtonText: "Cancel", onOK: handleSendNotesClick, onCancel: closeModal }))));
   };
 
-  const STORAGE_KEY = "realPlaytimeData";
-  let memoryCache = null;
-  const appliedSessions = {};
+  const pending = new Set();
+  const playtimeCache = new Map();
+  const runningStates = new Map();
   let playtimeEnabled = true;
-  // --- Utility functions ---
-  function isValidPlaytimeDataEntry(entry) {
-      return (typeof entry === "object" &&
-          entry !== null &&
-          typeof entry.total === "number" &&
-          typeof entry.lastSessionEnd === "number");
-  }
-  function sanitizePlaytimeData(data) {
-      if (typeof data !== "object" || data === null)
-          return {};
-      const cleaned = {};
-      for (const [key, value] of Object.entries(data)) {
-          if (isValidPlaytimeDataEntry(value))
-              cleaned[key] = value;
+  try {
+      if (localStorage.getItem("realPlaytimeData") !== null) {
+          localStorage.removeItem("realPlaytimeData");
+          console.log("Removed deprecated 'realPlaytimeData' from localStorage.");
       }
-      return cleaned;
   }
-  function loadPlaytimeData() {
+  catch { }
+  async function fetchAndCachePlaytime(appId) {
+      if (pending.has(appId))
+          return;
+      pending.add(appId);
       try {
-          if (memoryCache)
-              return memoryCache;
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) {
-              memoryCache = {};
-              return memoryCache;
+          const steamClient = window.SteamClient;
+          const playtime = await steamClient?.Apps?.GetPlaytime?.(appId);
+          if (playtime) {
+              playtimeCache.set(appId, {
+                  forever: Number(playtime.nPlaytimeForever) || 0,
+                  twoWeeks: Number(playtime.nPlaytimeLastTwoWeeks) || 0,
+                  lastPlayed: Number(playtime.rtLastTimePlayed) || 0,
+              });
           }
-          const parsed = JSON.parse(raw);
-          const cleaned = sanitizePlaytimeData(parsed);
-          if (Object.keys(cleaned).length !== Object.keys(parsed || {}).length) {
-              savePlaytimeData(cleaned);
-          }
-          memoryCache = cleaned;
-          return memoryCache;
       }
-      catch {
-          memoryCache = {};
-          return memoryCache;
+      catch (err) {
+          console.warn("Steam playtime fetch failed:", err);
+      }
+      finally {
+          pending.delete(appId);
       }
   }
-  function savePlaytimeData(data) {
-      try {
-          const latestFromStorage = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-          const merged = { ...latestFromStorage, ...data };
-          memoryCache = merged;
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+  function applyPlaytime(appOverview) {
+      if (!playtimeEnabled || !appOverview || appOverview.app_type !== 1073741824)
+          return;
+      const rawId = typeof appOverview.appid === "function"
+          ? appOverview.appid()
+          : appOverview.appid ?? appOverview.appId;
+      const appId = Number(rawId);
+      if (!Number.isFinite(appId) || appId <= 0)
+          return;
+      const isRunning = !!appOverview.bIsRunning;
+      const wasRunning = runningStates.get(appId) || false;
+      if (wasRunning && !isRunning) {
+          playtimeCache.delete(appId);
       }
-      catch {
-          memoryCache = data;
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      runningStates.set(appId, isRunning);
+      if (!playtimeCache.has(appId)) {
+          fetchAndCachePlaytime(appId).then(() => {
+              appOverview.TriggerChange?.();
+          });
+      }
+      const cached = playtimeCache.get(appId);
+      if (cached) {
+          appOverview.minutes_playtime_forever = cached.forever;
+          appOverview.nPlaytimeForever = cached.forever;
+          appOverview.minutes_playtime_last_two_weeks = cached.twoWeeks;
+          appOverview.nPlaytimeLastTwoWeeks = cached.twoWeeks;
+          if (cached.lastPlayed > 0) {
+              appOverview.rt_last_time_played = cached.lastPlayed;
+          }
+          appOverview.TriggerChange?.();
+      }
+  }
+  function patchAppStore() {
+      const store = window.appStore;
+      if (!store)
+          return;
+      if (typeof store.GetAppOverviewByAppID === "function" && !store._originalGetAppOverviewByAppID) {
+          store._originalGetAppOverviewByAppID = store.GetAppOverviewByAppID;
+          store.GetAppOverviewByAppID = function (appId) {
+              const overview = store._originalGetAppOverviewByAppID.call(this, appId);
+              applyPlaytime(overview);
+              return overview;
+          };
+      }
+      if (store.m_mapApps && !store.m_mapApps._originalSet) {
+          store.m_mapApps._originalSet = store.m_mapApps.set;
+          store.m_mapApps.set = function (appId, overview) {
+              applyPlaytime(overview);
+              return store.m_mapApps._originalSet.call(this, appId, overview);
+          };
+      }
+  }
+  function unpatchAppStore() {
+      const store = window.appStore;
+      if (!store)
+          return;
+      if (store._originalGetAppOverviewByAppID) {
+          store.GetAppOverviewByAppID = store._originalGetAppOverviewByAppID;
+          delete store._originalGetAppOverviewByAppID;
+      }
+      if (store.m_mapApps?._originalSet) {
+          store.m_mapApps.set = store.m_mapApps._originalSet;
+          delete store.m_mapApps._originalSet;
+      }
+  }
+  function patchAppInfoStore() {
+      const info = window.appInfoStore;
+      if (!info || typeof info.OnAppOverviewChange !== "function" || info._originalOnAppOverviewChange)
+          return;
+      info._originalOnAppOverviewChange = info.OnAppOverviewChange;
+      info.OnAppOverviewChange = function (apps) {
+          for (const app of apps || []) {
+              const rawId = typeof app?.appid === "function" ? app.appid() : app?.appid;
+              const overview = rawId != null
+                  ? window.appStore?.GetAppOverviewByAppID?.(Number(rawId)) || app
+                  : app;
+              applyPlaytime(overview);
+          }
+          return info._originalOnAppOverviewChange.apply(this, arguments);
+      };
+  }
+  function unpatchAppInfoStore() {
+      const info = window.appInfoStore;
+      if (info?._originalOnAppOverviewChange) {
+          info.OnAppOverviewChange = info._originalOnAppOverviewChange;
+          delete info._originalOnAppOverviewChange;
       }
   }
   function isEnvironmentReady() {
       try {
-          localStorage.setItem("__rp_test__", "1");
-          localStorage.removeItem("__rp_test__");
           if (!window.appStore || typeof window.appStore.GetAppOverviewByAppID !== "function")
               return false;
           if (!window.appInfoStore)
               return false;
+          if (!window.SteamClient?.Apps?.GetPlaytime)
+              return false;
           return true;
       }
       catch {
           return false;
       }
   }
-  // --- Playtime logic ---
-  function restoreSavedPlaytimes() {
-      if (!playtimeEnabled)
-          return;
-      const data = loadPlaytimeData();
-      if (!window.appStore?.GetAppOverviewByAppID)
-          return;
-      let removedCount = 0;
-      for (const [id, entry] of Object.entries(data)) {
-          const ov = appStore.GetAppOverviewByAppID(Number(id));
-          if (ov) {
-              ov.minutes_playtime_forever = Math.max(ov.minutes_playtime_forever || 0, entry.total);
-              ov.minutes_playtime_last_two_weeks = Math.max(ov.minutes_playtime_last_two_weeks || 0, entry.total);
-              ov.nPlaytimeForever = Math.max(ov.nPlaytimeForever || 0, entry.total);
-              ov.TriggerChange?.();
-          }
-          else {
-              delete data[id];
-              removedCount++;
-          }
-      }
-      if (removedCount > 0)
-          savePlaytimeData(data);
-  }
-  function applyRealSessionToOverview(appOverview) {
-      if (!playtimeEnabled)
-          return false;
-      try {
-          if (!appOverview || appOverview.app_type !== 1073741824)
-              return false;
-          const start = appOverview.rt_last_time_played;
-          const end = appOverview.rt_last_time_locally_played;
-          if (!start || !end || end <= start)
-              return false;
-          const appId = String(appOverview.appid || appOverview.appid?.() || appOverview.appId);
-          const sessionSeconds = end - start;
-          const sessionMinutes = Math.floor(sessionSeconds / 60);
-          if (sessionMinutes <= 0)
-              return false;
-          const data = loadPlaytimeData();
-          const prevEntry = data[appId] || { total: 0, lastSessionEnd: 0 };
-          const effectiveEnd = Math.max(prevEntry.lastSessionEnd, end);
-          const addedMinutes = effectiveEnd > prevEntry.lastSessionEnd ? sessionMinutes : 0;
-          const newTotal = prevEntry.total + addedMinutes;
-          if (newTotal === prevEntry.total)
-              return false;
-          data[appId] = { total: newTotal, lastSessionEnd: effectiveEnd };
-          savePlaytimeData(data);
-          appliedSessions[appId] = effectiveEnd;
-          appOverview.minutes_playtime_forever = newTotal;
-          appOverview.minutes_playtime_last_two_weeks = newTotal;
-          appOverview.nPlaytimeForever = newTotal;
-          appOverview.TriggerChange?.();
-          return true;
-      }
-      catch {
-          return false;
-      }
-  }
-  // --- Patch/unpatch functions ---
-  function patchAppStore() {
-      if (!window.appStore?.m_mapApps)
-          return;
-      if (appStore.m_mapApps._originalSet)
-          return;
-      appStore.m_mapApps._originalSet = appStore.m_mapApps.set;
-      appStore.m_mapApps.set = function (appId, appOverview) {
-          const result = appStore.m_mapApps._originalSet.call(this, appId, appOverview);
-          restoreSavedPlaytimes();
-          applyRealSessionToOverview(appOverview);
-          return result;
-      };
-  }
-  function unpatchAppStore() {
-      if (window.appStore?.m_mapApps?._originalSet) {
-          appStore.m_mapApps.set = appStore.m_mapApps._originalSet;
-          delete appStore.m_mapApps._originalSet;
-      }
-  }
-  function patchAppInfoStore() {
-      if (!window.appInfoStore)
-          return;
-      if (appInfoStore._originalOnAppOverviewChange)
-          return;
-      appInfoStore._originalOnAppOverviewChange = appInfoStore.OnAppOverviewChange;
-      appInfoStore.OnAppOverviewChange = function (apps) {
-          for (const a of apps || []) {
-              const id = typeof a?.appid === "function" ? a.appid() : a?.appid;
-              const overview = id && appStore?.GetAppOverviewByAppID
-                  ? appStore.GetAppOverviewByAppID(Number(id))
-                  : a;
-              if (overview) {
-                  restoreSavedPlaytimes();
-                  applyRealSessionToOverview(overview);
-              }
-          }
-          return appInfoStore._originalOnAppOverviewChange.call(this, apps);
-      };
-  }
-  function unpatchAppInfoStore() {
-      if (window.appInfoStore?._originalOnAppOverviewChange) {
-          appInfoStore.OnAppOverviewChange = appInfoStore._originalOnAppOverviewChange;
-          delete appInfoStore._originalOnAppOverviewChange;
-      }
-  }
-  function manualPatch() {
-      if (!playtimeEnabled)
-          return;
-      try {
-          const m = location.pathname.match(/\/library\/app\/(\d+)/);
-          if (m) {
-              const id = Number(m[1]);
-              const ov = appStore.GetAppOverviewByAppID(id);
-              if (ov) {
-                  restoreSavedPlaytimes();
-                  applyRealSessionToOverview(ov);
-                  appInfoStore?.OnAppOverviewChange?.([ov]);
-              }
-          }
-      }
-      catch { }
-  }
-  // --- Public API ---
   function setPlaytimeEnabled(enabled) {
       playtimeEnabled = enabled;
       if (!enabled) {
-          // unpatch if disabled
           unpatchAppStore();
           unpatchAppInfoStore();
       }
       else {
-          // re-patch if enabled
           patchAppStore();
           patchAppInfoStore();
-          manualPatch();
+          if (window.appStore?.m_mapApps) {
+              for (const overview of window.appStore.m_mapApps.values()) {
+                  applyPlaytime(overview);
+              }
+          }
       }
   }
   function initRealPlaytime(enabled = true, retryCount = 0) {
@@ -1935,16 +1956,58 @@
       }
       try {
           setTimeout(() => {
-              restoreSavedPlaytimes();
               patchAppStore();
               patchAppInfoStore();
-              manualPatch();
+              if (window.appStore?.m_mapApps) {
+                  for (const overview of window.appStore.m_mapApps.values()) {
+                      applyPlaytime(overview);
+                  }
+              }
           }, 100);
       }
       catch { }
   }
 
   function initGameWatcher() {
+      const TERMINATION_EXCLUDED_GAMES = [
+          'Epic Games',
+          'GOG Galaxy',
+          'Ubisoft Connect',
+          'Battle.net',
+          'EA App',
+          'Amazon Games',
+          'itch.io',
+          'Legacy Games',
+          'Humble Bundle',
+          'IndieGala Client',
+          'Rockstar Games Launcher',
+          'Glyph',
+          'Minecraft Launcher',
+          'Playstation Plus',
+          'VK Play',
+          'HoYoPlay',
+          'Nexon Launcher',
+          'Game Jolt Client',
+          'Artix Game Launcher',
+          'PURPLE Launcher',
+          'Plarium Play',
+          'VFUN Launcher',
+          'Tempo Launcher',
+          'ARC Launcher',
+          'Pokémon Trading Card Game Live',
+          'Antstream Arcade',
+          'STOVE Client',
+          'Big Fish Games Manager',
+          'Xbox Game Pass',
+          'Xodus Nexus',
+          'NonSteamLaunchers',
+          'Repair EA App',
+          'Gryphlink'
+      ];
+      const GAME_GRACE_PERIOD_MS = 2 * 60 * 1000;
+      let desktopGameLaunchTime = 0;
+      const isTerminationExcluded = (name) => TERMINATION_EXCLUDED_GAMES.some(excluded => excluded.toLowerCase() ===
+          String(name || '').trim().toLowerCase());
       const steamWindow = window;
       if (!steamWindow.__originalOpen) {
           steamWindow.__originalOpen = window.open;
@@ -2229,6 +2292,8 @@
                                   desktopCurrentGameName =
                                       app.display_name ||
                                           null;
+                                  desktopGameLaunchTime =
+                                      Date.now();
                               }
                           }
                       }
@@ -2238,12 +2303,14 @@
                           desktopGameRunning =
                               false;
                           const id = desktopCurrentAppId;
-                          if (id) {
+                          if (id &&
+                              !isTerminationExcluded(desktopCurrentGameName)) {
                               setTimeout(() => {
                                   try {
+                                      if (Date.now() - desktopGameLaunchTime < GAME_GRACE_PERIOD_MS)
+                                          return;
                                       SteamClient.Apps.TerminateApp(id, false);
-                                      if (desktopCurrentAppId ===
-                                          id) {
+                                      if (desktopCurrentAppId === id) {
                                           desktopCurrentAppId =
                                               desktopCurrentGameName =
                                                   null;
@@ -2350,7 +2417,9 @@
           const terminate = () => {
               if (!s.watchersEnabled ||
                   !s.gameId ||
-                  s.terminateScheduled) {
+                  s.terminateScheduled ||
+                  isTerminationExcluded(s.gameName) ||
+                  Date.now() - s.launchTime < GAME_GRACE_PERIOD_MS) {
                   return;
               }
               s.terminateScheduled = true;
@@ -2520,35 +2589,39 @@
       ];
       const randomGreeting = greetings[Math.floor(Math.random() * greetings.length)];
       // End of Random Greetings
-      const { updateInfo } = useUpdateInfo(); // Hook to get update information
+      const { updateInfo } = useUpdateInfo();
+      // Patch Notes visibility
+      const [showPatchNotes, setShowPatchNotes] = React.useState(false);
       React.useState(false);
       const [isLoading, setIsLoading] = React.useState(false);
       const [isManualScanComplete, setIsManualScanComplete] = React.useState(false);
       const [isAutoScanDisabled, setIsAutoScanDisabled] = React.useState(false);
-      const [isUpdating, setIsUpdating] = React.useState(false); // Track if an update is in progress
+      const [isUpdating, setIsUpdating] = React.useState(false);
       const [progress, setProgress] = React.useState({
           percent: 0,
           status: '',
           description: ''
       });
       const handleScanClick = async () => {
-          setIsLoading(true); // Set loading state to true
-          setIsAutoScanDisabled(true); // Disable the auto-scan toggle
-          await scan(() => setIsManualScanComplete(true)); // Perform the scan action and set completion state
-          setIsLoading(false); // Set loading state to false
-          setIsAutoScanDisabled(false); // Re-enable the auto-scan toggle
+          setIsLoading(true);
+          setIsAutoScanDisabled(true);
+          await scan(() => setIsManualScanComplete(true));
+          setIsLoading(false);
+          setIsAutoScanDisabled(false);
       };
       // Handle update button click
       const handleUpdateClick = async () => {
-          setIsUpdating(true); // Set updating state
-          setProgress({ percent: 0, status: 'updating...', description: 'Please wait while the plugin updates...' });
-          // Set a timeout for 3 seconds to restart Steam
+          setIsUpdating(true);
+          setProgress({
+              percent: 0,
+              status: 'updating...',
+              description: 'Please wait while the plugin updates...'
+          });
           setTimeout(() => {
               console.log("3 seconds passed. Restarting Steam...");
-              handleRestartSteam(); // Restart Steam instead of reloading the page
+              handleRestartSteam();
           }, 5000);
           try {
-              // Notify the user that the update has started
               const result = await serverAPI.callPluginMethod("install", {
                   selected_options: '',
                   install_chrome: false,
@@ -2564,28 +2637,40 @@
                   notify.toast("Update complete", "The plugin has been updated successfully.");
               }
               else {
-                  setProgress({ percent: 0, status: 'Update failed', description: 'There was an issue with the update.' });
+                  setProgress({
+                      percent: 0,
+                      status: 'Update failed',
+                      description: 'There was an issue with the update.'
+                  });
                   notify.toast("Update failed", "There was an issue with the update.");
               }
           }
           catch (error) {
               console.error('Error calling install method on server-side plugin:', error);
-              setProgress({ percent: 0, status: 'Update failed', description: 'An error occurred during the update.' });
+              setProgress({
+                  percent: 0,
+                  status: 'Update failed',
+                  description: 'An error occurred during the update.'
+              });
               notify.toast("Update failed", "An error occurred during the update.");
           }
-          setIsUpdating(false); // Reset updating state
+          setIsUpdating(false);
       };
       const handleRestartSteam = () => {
-          // Restart Steam
           SteamClient.User.StartRestart(false);
       };
       React.useEffect(() => {
           if (isManualScanComplete) {
-              setIsManualScanComplete(false); // Reset the completion state
+              setIsManualScanComplete(false);
           }
       }, [isManualScanComplete]);
       return (window.SP_REACT.createElement("div", { className: "decky-plugin" },
-          updateInfo && updateInfo.status === "Update available" ? (window.SP_REACT.createElement(deckyFrontendLib.PanelSectionRow, { style: { fontSize: "16px", fontWeight: "bold", marginBottom: "10px", textAlign: "center" } },
+          updateInfo && updateInfo.status === "Update available" ? (window.SP_REACT.createElement(deckyFrontendLib.PanelSectionRow, { style: {
+                  fontSize: "16px",
+                  fontWeight: "bold",
+                  marginBottom: "10px",
+                  textAlign: "center"
+              } },
               window.SP_REACT.createElement("div", { style: {
                       backgroundColor: "red",
                       color: "white",
@@ -2596,11 +2681,15 @@
                       margin: "auto",
                       lineHeight: 1.6,
                       overflow: "hidden",
-                      wordWrap: "break-word", // Word wrap
+                      wordWrap: "break-word",
                   } },
                   window.SP_REACT.createElement("div", null, "Update found! :) Press Update to restart Steam. If it fails, run NSLPlugin.desktop or NSLPluginWindows.exe"),
                   window.SP_REACT.createElement(deckyFrontendLib.ButtonItem, { layout: "below", onClick: handleUpdateClick, disabled: isUpdating }, isUpdating ? 'Updating...' : 'Update'),
-                  window.SP_REACT.createElement("div", { style: { marginTop: "0.5em", fontSize: "14px", fontWeight: "normal" } },
+                  window.SP_REACT.createElement("div", { style: {
+                          marginTop: "0.5em",
+                          fontSize: "14px",
+                          fontWeight: "normal"
+                      } },
                       window.SP_REACT.createElement("div", null,
                           "\uD83D\uDCCC ",
                           window.SP_REACT.createElement("strong", null, "Local version:"),
@@ -2610,22 +2699,13 @@
                           "\uD83D\uDE80 ",
                           window.SP_REACT.createElement("strong", null, "Latest version:"),
                           " ",
-                          updateInfo.github_version),
-                      window.SP_REACT.createElement("div", { style: { marginTop: "0.5em" } },
-                          window.SP_REACT.createElement("strong", null, "\uD83D\uDCDD Patch Notes:"),
-                          window.SP_REACT.createElement("ul", { style: {
-                                  textAlign: "left",
-                                  marginLeft: "1.5em",
-                                  fontSize: "13px",
-                                  listStyleType: "none",
-                                  padding: "0"
-                              } }, Object.entries(updateInfo.patch_notes).map(([category, notes]) => (window.SP_REACT.createElement("li", { key: category, style: { marginBottom: "1em" } },
-                              window.SP_REACT.createElement("strong", null, category),
-                              window.SP_REACT.createElement("ul", { style: { paddingLeft: "20px" } }, notes.map((note, idx) => (window.SP_REACT.createElement("li", { key: idx, style: {
-                                      wordWrap: "break-word",
-                                      overflow: "hidden",
-                                      textOverflow: "ellipsis"
-                                  } }, note.formatted_note))))))))))))) : (window.SP_REACT.createElement(deckyFrontendLib.PanelSectionRow, { style: { fontSize: "10px", fontStyle: "italic", fontWeight: "bold", marginBottom: "10px", textAlign: "center" } },
+                          updateInfo.github_version))))) : (window.SP_REACT.createElement(deckyFrontendLib.PanelSectionRow, { style: {
+                  fontSize: "10px",
+                  fontStyle: "italic",
+                  fontWeight: "bold",
+                  marginBottom: "10px",
+                  textAlign: "center"
+              } },
               window.SP_REACT.createElement("div", { style: {
                       display: "inline-block",
                       padding: "1em",
@@ -2636,6 +2716,33 @@
                       maxWidth: "80%",
                       margin: "auto",
                   } }, randomGreeting))),
+          window.SP_REACT.createElement(deckyFrontendLib.PanelSection, { title: "Updates" },
+              window.SP_REACT.createElement(deckyFrontendLib.ButtonItem, { layout: "below", onClick: () => setShowPatchNotes(prev => !prev) }, showPatchNotes ? "Hide Patch Notes" : "📝 Patch Notes"),
+              showPatchNotes && (window.SP_REACT.createElement(window.SP_REACT.Fragment, null,
+                  window.SP_REACT.createElement(deckyFrontendLib.PanelSectionRow, null,
+                      window.SP_REACT.createElement("div", { style: {
+                              width: "100%",
+                              fontSize: "14px",
+                              fontWeight: "bold",
+                              textAlign: "center",
+                              padding: "10px",
+                          } }, "\uD83D\uDCDD NSL Current Patch Notes")),
+                  updateInfo && Object.entries(updateInfo.patch_notes || {}).map(([category, notes]) => (window.SP_REACT.createElement(deckyFrontendLib.PanelSectionRow, { key: category },
+                      window.SP_REACT.createElement("div", { style: {
+                              width: "100%",
+                              fontSize: "13px",
+                              overflowWrap: "break-word",
+                          } },
+                          window.SP_REACT.createElement("strong", null, category),
+                          window.SP_REACT.createElement("ul", { style: {
+                                  paddingLeft: "20px",
+                                  marginTop: "8px",
+                              } }, notes.map((note, idx) => (window.SP_REACT.createElement("li", { key: idx, style: {
+                                  marginBottom: "8px",
+                                  wordWrap: "break-word",
+                              } }, note.formatted_note)))))))),
+                  (!updateInfo || !updateInfo.patch_notes ||
+                      Object.keys(updateInfo.patch_notes).length === 0) && (window.SP_REACT.createElement(deckyFrontendLib.PanelSectionRow, null, "No patch notes are currently available."))))),
           window.SP_REACT.createElement(deckyFrontendLib.PanelSection, { title: "Install" },
               window.SP_REACT.createElement(deckyFrontendLib.ButtonItem, { layout: "below", onClick: () => deckyFrontendLib.showModal(window.SP_REACT.createElement(UpdateNotesModal, { serverAPI: serverAPI })) }, "Send Notes!\u2665"),
               window.SP_REACT.createElement(deckyFrontendLib.ButtonItem, { layout: "below", onClick: () => deckyFrontendLib.showModal(window.SP_REACT.createElement(LauncherInstallModal, { serverAPI: serverAPI, launcherOptions: launcherOptions })) }, "Game Launchers"),
@@ -2670,14 +2777,26 @@
                       width: "95%",
                       margin: 0,
                   } },
-                  window.SP_REACT.createElement("div", { style: { marginTop: '5px', textAlign: 'center', fontSize: "12px" } },
+                  window.SP_REACT.createElement("div", { style: {
+                          marginTop: '5px',
+                          textAlign: 'center',
+                          fontSize: "12px"
+                      } },
                       window.SP_REACT.createElement("p", null, "NSL will always be free and open source...but if you're so inclined, all sponsors & donations are humbly appreciated and accepted. Thank you so much!"),
-                      window.SP_REACT.createElement("div", { style: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' } },
+                      window.SP_REACT.createElement("div", { style: {
+                              display: 'flex',
+                              flexDirection: 'column',
+                              alignItems: 'center',
+                              gap: '10px'
+                          } },
+                          window.SP_REACT.createElement(deckyFrontendLib.ButtonItem, { layout: "below", onClick: () => window.open('https://moraroy.github.io/NonSteamLaunchers-On-Steam-Deck', '_blank') },
+                              window.SP_REACT.createElement("img", { src: "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/46/Bitcoin.svg/960px-Bitcoin.svg.png", alt: "Patreon", style: { width: '20px', height: '20px', marginRight: '10px' } }),
+                              "Crypto"),
                           window.SP_REACT.createElement(deckyFrontendLib.ButtonItem, { layout: "below", onClick: () => window.open('https://www.patreon.com/moraroy', '_blank') },
                               window.SP_REACT.createElement("img", { src: "https://seeklogo.com/images/P/patreon-logo-C0B52F951B-seeklogo.com.png", alt: "Patreon", style: { width: '20px', height: '20px', marginRight: '10px' } }),
                               "Patreon"),
                           window.SP_REACT.createElement(deckyFrontendLib.ButtonItem, { layout: "below", onClick: () => window.open('https://ko-fi.com/moraroy#checkoutModal', '_blank') },
-                              window.SP_REACT.createElement("img", { src: "https://cdn.prod.website-files.com/5c14e387dab576fe667689cf/64f1a9ddd0246590df69e9ef_ko-fi_logo_02-p-500.png", alt: "Ko-fi", style: { width: '20px', height: '20px', marginRight: '10px' } }),
+                              window.SP_REACT.createElement("img", { src: "https://uxwing.com/wp-content/themes/uxwing/download/brands-and-social-media/ko-fi-icon.png", alt: "Ko-fi", style: { width: '20px', height: '20px', marginRight: '10px' } }),
                               "Ko-fi"),
                           window.SP_REACT.createElement(deckyFrontendLib.ButtonItem, { layout: "below", onClick: () => window.open('https://github.com/sponsors/moraroy', '_blank') },
                               window.SP_REACT.createElement("img", { src: "https://cdn.pixabay.com/photo/2022/01/30/13/33/github-6980894_1280.png", alt: "GitHub", style: { width: '20px', height: '20px', marginRight: '10px' } }),

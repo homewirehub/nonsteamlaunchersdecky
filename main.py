@@ -36,6 +36,10 @@ from subprocess import Popen, run
 # Set up logging
 logging.basicConfig(level=logging.DEBUG)
 
+# aarch64 hosts (SteamOS arm64, ArmadaOS) run the arm64 installer
+from scanners.host_arch import IS_ARM64, FLATPAK_ARCH
+NSL_SCRIPT = "NonSteamLaunchers-arm64.sh" if IS_ARM64 else "NonSteamLaunchers.sh"
+
 def camel_to_snake(s):
     """Convert camelCase to snake_case."""
     return re.sub(r'([a-z])([A-Z])', r'\1_\2', s).lower()
@@ -126,7 +130,7 @@ def to_nice_name(selected_options):
         return camel_to_title(selected_options).replace('Geforce', 'GeForce').replace('Disney Plus', 'Disney+').replace('movieweb', 'movie-web')
     elif selected_options != 'separateAppIds':
         # Launcher option (excluding the Separate App IDs option)
-        return camel_to_title(selected_options).replace('Ea App', 'EA App').replace('Uplay', 'Ubisoft Connect').replace('Gog Galaxy', 'GOG Galaxy').replace('Battle Net', 'Battle.net').replace('Itch Io', 'itch.io').replace('Humble Games', 'Humble Games Collection').replace('Indie Gala', 'IndieGala').replace('Rockstar', 'Rockstar Games Launcher').replace('Hoyo Play', 'HoYoPlay').replace('Vk Play', 'VK Play').replace('Glyph', 'Glyph Launcher').replace('Ps Plus', 'Playstation Plus').replace('DMM', 'DMM Games').replace('Remote Play Whatever', 'RemotePlayWhatever').replace('Pok Mon Trading Card Game Live', 'Pokémon Trading Card Game Live').replace('Vfun Launcher', 'VFUN Launcher').replace('Nvidia Ge Forcenow', 'NVIDIA GeForce NOW')
+        return camel_to_title(selected_options).replace('Ea App', 'EA App').replace('Uplay', 'Ubisoft Connect').replace('Gog Galaxy', 'GOG Galaxy').replace('Battle Net', 'Battle.net').replace('Itch Io', 'itch.io').replace('Humble Games', 'Humble Games Collection').replace('Indie Gala', 'IndieGala').replace('Rockstar', 'Rockstar Games Launcher').replace('Hoyo Play', 'HoYoPlay').replace('Vk Play', 'VK Play').replace('Glyph', 'Glyph Launcher').replace('Ps Plus', 'Playstation Plus').replace('DMM', 'DMM Games').replace('Remote Play Whatever', 'RemotePlayWhatever').replace('Pok Mon Trading Card Game Live', 'Pokémon Trading Card Game Live').replace('Vfun Launcher', 'VFUN Launcher').replace('Nvidia Ge Forcenow', 'NVIDIA GeForce NOW').replace('Purple Launcher', 'PURPLE Launcher')
     return ""
 
 class Plugin:
@@ -657,6 +661,10 @@ class Plugin:
 
                 {"name": 'antstreamArcade', "env_var": 'antstream_launcher', "label": 'Antstream Arcade'},
                 {"name": 'gryphlink', "env_var": 'gryphlink_launcher', "label": 'Gryphlink'},
+                {"name": 'purpleLauncher', "env_var": 'purple_launcher', "label": 'PURPLE Launcher'},
+                {"name": 'xodusNexus', "env_var": 'xodusnexuslaunchoptions', "label": 'Xodus Nexus'},
+
+
 
                 # exception
                 {"name": 'remotePlayWhatever', "env_var": None, "label": 'RemotePlayWhatever', "file_check": f"{decky_user_home}/.local/share/applications/RemotePlayWhatever"},
@@ -668,11 +676,22 @@ class Plugin:
                     f"{decky_user_home}/.local/share/flatpak/app/com.nvidia.geforcenow/x86_64/master/active/files/bin/GeForceNOW",
                     "/var/lib/flatpak/app/com.nvidia.geforcenow/x86_64/master/active/files/bin/GeForceNOW"]},
                 {"name": 'moonlightGameStreaming', "env_var": None, "label": 'Moonlight', "file_check": [
-                    f"{decky_user_home}/.local/share/flatpak/app/com.moonlight_stream.Moonlight/x86_64/stable/active/files/bin/moonlight",
-                    "/var/lib/flatpak/app/com.moonlight_stream.Moonlight/x86_64/stable/active/files/bin/moonlight"]},
+                    f"{decky_user_home}/.local/share/flatpak/app/com.moonlight_stream.Moonlight/{FLATPAK_ARCH}/stable/active/files/bin/moonlight",
+                    "/var/lib/flatpak/app/com.moonlight_stream.Moonlight/{FLATPAK_ARCH}/stable/active/files/bin/moonlight"]},
                 {"name": 'hytale', "env_var": None, "label": 'Hytale', "file_check": [
                     f"{decky_user_home}/.local/share/flatpak/app/com.hypixel.HytaleLauncher/current/active/files/bin/hytale-launcher-wrapper",
                     "/var/lib/flatpak/app/com.hypixel.HytaleLauncher/current/active/files/bin/hytale-launcher-wrapper"]},
+                # Native launchers: a distro-provided install (ArmadaOS ships Heroic) counts too
+                {"name": 'heroicGamesLauncher', "env_var": None, "label": 'Heroic Games Launcher', "file_check": [
+                    "/usr/bin/heroic",
+                    f"{decky_user_home}/.local/share/applications/Heroic.AppImage",
+                    f"{decky_user_home}/.local/share/flatpak/app/com.heroicgameslauncher.hgl/current",
+                    "/var/lib/flatpak/app/com.heroicgameslauncher.hgl/current",
+                ]},
+                {"name": 'prismLauncher', "env_var": None, "label": 'Prism Launcher', "file_check": [
+                    f"{decky_user_home}/.local/share/flatpak/app/org.prismlauncher.PrismLauncher/current",
+                    "/var/lib/flatpak/app/org.prismlauncher.PrismLauncher/current",
+                ]},
             ]
 
             installed_launchers = []
@@ -682,16 +701,11 @@ class Plugin:
             env_vars = {}
 
             try:
-                # Check if the env_vars file exists
-                if not os.path.exists(env_vars_path):
-                    await ws.send_json({"installedLaunchers": []})
-                    await ws.close()
-                    return
-
-
-                # Read the env_vars file
-                with open(env_vars_path, 'r') as f:
-                    lines = f.readlines()
+                # Read the env_vars file; without one, only the file checks below can match
+                lines = []
+                if os.path.exists(env_vars_path):
+                    with open(env_vars_path, 'r') as f:
+                        lines = f.readlines()
 
                 # Parse the lines and extract launcher-related environment variables
                 for line in lines:
@@ -997,6 +1011,9 @@ class Plugin:
     async def get_setting(self, key, default):
         return self.settings.getSetting(key, default)
 
+    async def is_arm64(self):
+        return IS_ARM64
+
     async def install(self, selected_options, install_chrome, separate_app_ids, start_fresh, nslgamesaves, update_proton_ge, note, up, operation="Install"):
         decky_plugin.logger.info('install was called')
 
@@ -1020,7 +1037,7 @@ class Plugin:
 
 
         # Make the script executable
-        script_path = os.path.join(DECKY_PLUGIN_DIR, 'NonSteamLaunchers.sh')
+        script_path = os.path.join(DECKY_PLUGIN_DIR, NSL_SCRIPT)
         os.chmod(script_path, 0o755)
 
         # Construct the command to run

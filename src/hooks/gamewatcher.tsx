@@ -1,4 +1,51 @@
 export function initGameWatcher(): void {
+    const TERMINATION_EXCLUDED_GAMES: string[] = [
+        'Epic Games',
+        'GOG Galaxy',
+        'Ubisoft Connect',
+        'Battle.net',
+        'EA App',
+        'Amazon Games',
+        'itch.io',
+        'Legacy Games',
+        'Humble Bundle',
+        'IndieGala Client',
+        'Rockstar Games Launcher',
+        'Glyph',
+        'Minecraft Launcher',
+        'Playstation Plus',
+        'VK Play',
+        'HoYoPlay',
+        'Nexon Launcher',
+        'Game Jolt Client',
+        'Artix Game Launcher',
+        'PURPLE Launcher',
+        'Plarium Play',
+        'VFUN Launcher',
+        'Tempo Launcher',
+        'ARC Launcher',
+        'Pokémon Trading Card Game Live',
+        'Antstream Arcade',
+        'STOVE Client',
+        'Big Fish Games Manager',
+        'Xbox Game Pass',
+        'Xodus Nexus',
+        'NonSteamLaunchers',
+        'Repair EA App',
+        'Gryphlink'
+    ];
+
+    const GAME_GRACE_PERIOD_MS = 2 * 60 * 1000;
+    let desktopGameLaunchTime = 0;
+
+
+    const isTerminationExcluded = (name?: string | null): boolean =>
+        TERMINATION_EXCLUDED_GAMES.some(
+            excluded =>
+                excluded.toLowerCase() ===
+                String(name || '').trim().toLowerCase()
+        );
+
 
 
     type RGB = {
@@ -694,6 +741,8 @@ export function initGameWatcher(): void {
                                     desktopCurrentGameName =
                                         app.display_name ||
                                         null;
+                                    desktopGameLaunchTime =
+                                        Date.now();
                                 }
                             }
                         }
@@ -715,18 +764,24 @@ export function initGameWatcher(): void {
                             const id =
                                 desktopCurrentAppId;
 
-                            if (id) {
+                            if (
+                                id &&
+                                !isTerminationExcluded(desktopCurrentGameName)
+                            ) {
                                 setTimeout(
                                     () => {
                                         try {
+                                            if (
+                                                Date.now() - desktopGameLaunchTime < GAME_GRACE_PERIOD_MS
+                                            ) return;
+
                                             SteamClient.Apps.TerminateApp(
                                                 id,
                                                 false
                                             );
 
                                             if (
-                                                desktopCurrentAppId ===
-                                                id
+                                                desktopCurrentAppId === id
                                             ) {
                                                 desktopCurrentAppId =
                                                     desktopCurrentGameName =
@@ -736,6 +791,7 @@ export function initGameWatcher(): void {
                                     },
                                     15e3
                                 );
+                            
                             }
                         }
                     } catch {}
@@ -920,7 +976,9 @@ export function initGameWatcher(): void {
             if (
                 !s.watchersEnabled ||
                 !s.gameId ||
-                s.terminateScheduled
+                s.terminateScheduled ||
+                isTerminationExcluded(s.gameName) ||
+                Date.now() - s.launchTime < GAME_GRACE_PERIOD_MS
             ) {
                 return;
             }

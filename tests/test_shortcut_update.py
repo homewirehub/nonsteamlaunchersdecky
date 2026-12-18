@@ -205,7 +205,9 @@ check("9. create_new_entry calls find_stale_shortcut_for_update", len(calls) == 
 update_dicts = [
     n for n in ast.walk(cne) if isinstance(n, ast.Assign)
     and isinstance(n.value, ast.Dict)
-    and {"Update", "appid"} <= {k.value for k in n.value.keys if isinstance(k, ast.Constant)}
+    # StartDir tells our self-heal record apart from upstream's
+    # launch-options update record, which create_new_entry also emits.
+    and {"Update", "appid", "StartDir"} <= {k.value for k in n.value.keys if isinstance(k, ast.Constant)}
     and any(isinstance(t, ast.Subscript) and isinstance(t.value, ast.Name)
             and t.value.id == "decky_shortcuts" for t in n.targets)
 ]

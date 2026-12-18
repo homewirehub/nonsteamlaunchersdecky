@@ -278,7 +278,7 @@ fi
 exec > >(tee -a "$log_file") 2>&1
 
 # Version number (major.minor)
-version=v4.2.86
+version=v4.2.94
 #NSL DECKY VERSION (NO RCE)
 
 
@@ -458,8 +458,8 @@ poketcg_path1="${logged_in_home}/.local/share/Steam/steamapps/compatdata/NonStea
 poketcg_path2="${logged_in_home}/.local/share/Steam/steamapps/compatdata/PokeTCGLauncher/pfx/drive_c/users/steamuser/The Pokémon Company International/Pokémon Trading Card Game Live/Pokemon TCG Live.exe"
 antstream_path1="${logged_in_home}/.local/share/Steam/steamapps/compatdata/NonSteamLaunchers/pfx/drive_c/Program Files (x86)/Antstream Ltd/Antstream/AntstreamArcade.exe"
 antstream_path2="${logged_in_home}/.local/share/Steam/steamapps/compatdata/AntstreamLauncher/pfx/drive_c/Program Files (x86)/Antstream Ltd/Antstream/AntstreamArcade.exe"
-purple_path1="${logged_in_home}/.local/share/Steam/steamapps/compatdata/NonSteamLaunchers/pfx/drive_c/Program Files (x86)/NCSOFT/Purple/PurpleLauncher.exe"
-purple_path2="${logged_in_home}/.local/share/Steam/steamapps/compatdata/PURPLELauncher/pfx/drive_c/Program Files (x86)/NCSOFT/Purple/PurpleLauncher.exe"
+purple_path1="${logged_in_home}/.local/share/Steam/steamapps/compatdata/NonSteamLaunchers/pfx/drive_c/Program Files (x86)/NC/Purple/PurpleLauncher.exe"
+purple_path2="${logged_in_home}/.local/share/Steam/steamapps/compatdata/PURPLELauncher/pfx/drive_c/Program Files (x86)/NC/Purple/PurpleLauncher.exe"
 plarium_path1="${logged_in_home}/.local/share/Steam/steamapps/compatdata/NonSteamLaunchers/pfx/drive_c/users/steamuser/AppData/Local/PlariumPlay/PlariumPlay.exe"
 plarium_path2="${logged_in_home}/.local/share/Steam/steamapps/compatdata/PlariumLauncher/pfx/drive_c/users/steamuser/AppData/Local/PlariumPlay/PlariumPlay.exe"
 vfun_path1="${logged_in_home}/.local/share/Steam/steamapps/compatdata/NonSteamLaunchers/pfx/drive_c/VFUN/VLauncher/VFUNLauncher.exe"
@@ -533,8 +533,8 @@ get_sd_path() {
         | awk '$1 ~ /^mmcblk.*p[0-9]+$/ && $2 != "" { print $2; exit }')
 
     if [[ -z "$sd_mount" ]]; then
-        zenity --error --text="No SD card detected. Please insert and mount an SD card."
-        exit 1
+        echo ""
+        return 0
     fi
 
     echo "$sd_mount"
@@ -944,6 +944,7 @@ launcher_entries=(
   "$bigfish_value|$bigfish_text"
   "$gryphlink_value|$gryphlink_text"
   "FALSE|Hytale"
+  "FALSE|Xodus Nexus"
   "FALSE|RemotePlayWhatever"
   "FALSE|NVIDIA GeForce NOW"
   "FALSE|Moonlight Game Streaming"
@@ -954,6 +955,7 @@ chrome_entries=(
   "FALSE|Venge"
   "FALSE|Super Monkey Ball Online"
   "FALSE|PokéRogue"
+  "FALSE|Pokébonk"
   "FALSE|Xbox Game Pass"
   "FALSE|Better xCloud"
   "FALSE|GeForce Now"
@@ -1334,25 +1336,65 @@ StartFreshFunction() {
     done
 
     # Remove folders on SD card dynamically
-    for folder in "${folder_names[@]}"; do
-        delete_path "${sd_path}/${folder}"
-    done
+    if [[ -n "$sd_path" && -d "$sd_path" ]]; then
+        echo "SD card detected at: $sd_path"
+
+        for folder in "${folder_names[@]}"; do
+            delete_path "${sd_path}/${folder}"
+        done
+    else
+        echo "No SD card detected. Skipping SD card cleanup."
+    fi
 
     delete_path "${logged_in_home}/Downloads/NonSteamLaunchersInstallation"
     delete_path "${logged_in_home}/.config/systemd/user/Modules"
-    delete_path "${logged_in_home}/.config/systemd/user/env_vars"
+
+
+    env_vars_file="${logged_in_home}/.config/systemd/user/env_vars"
+
+    if [ -f "$env_vars_file" ] && [ ! -L "$env_vars_file" ]; then
+        temp_file=$(mktemp) || return 1
+
+        if grep -E '^(export (steamid3|logged_in_home|python_version|chromedirectory|chrome_startdir)=|NSL_SCAN_STATE=|NSL_BOOT_VIDEOS=)' \
+            "$env_vars_file" > "$temp_file"; then
+            chmod --reference="$env_vars_file" "$temp_file" || {
+                rm -f "$temp_file"
+                return 1
+            }
+
+            cat "$temp_file" > "$env_vars_file" || {
+                rm -f "$temp_file"
+                return 1
+            }
+        else
+            if [ $? -eq 1 ]; then
+                : > "$temp_file"
+                cat "$temp_file" > "$env_vars_file" || {
+                    rm -f "$temp_file"
+                    return 1
+                }
+            else
+                rm -f "$temp_file"
+                return 1
+            fi
+        fi
+
+        rm -f "$temp_file"
+        echo "Preserved essential environment variables in env_vars."
+    fi
+
     delete_path "${logged_in_home}/.config/systemd/user/NSLGameScanner.py"
     delete_path "${logged_in_home}/.config/systemd/user/shortcuts"
     delete_path "${logged_in_home}/.config/systemd/user/descriptions.json"
     delete_path "${logged_in_home}/.local/share/applications/RemotePlayWhatever"
     delete_path "${logged_in_home}/.local/share/applications/RemotePlayWhatever.desktop"
+    delete_path "${logged_in_home}/.local/share/applications/Xodus Nexus.AppImage"
+
     delete_path "${logged_in_home}/Downloads/NonSteamLaunchers-install.log"
 
     delete_path "${logged_in_home}/.config/systemd/user/nslgamescanner.service"
     unlink "${logged_in_home}/.config/systemd/user/default.target.wants/nslgamescanner.service" 2>/dev/null || true
 
-    systemctl --user daemon-reload
-    systemctl --user reset-failed
 
     show_message "NonSteamLaunchers has been wiped!"
     exit 0
@@ -1537,8 +1579,8 @@ antstream_file=${logged_in_home}/Downloads/NonSteamLaunchersInstallation/antstre
 
 
 #PURPLE Launcher
-purple_url=https://gs-purple-inst.download.ncupdate.com/Purple/PurpleInstaller_2_25_325_23.exe
-purple_file=${logged_in_home}/Downloads/NonSteamLaunchersInstallation/PurpleInstaller_2_25_325_23.exe
+purple_url=https://gs-purple-inst.download.ncupdate.com/Purple/PURPLE_Installer_2_26_1019_7.exe
+purple_file=${logged_in_home}/Downloads/NonSteamLaunchersInstallation/PURPLE_Installer_2_26_1019_7.exe
 
 #Plarium Launcher
 plarium_url="https://installer.plarium.com/desktop?lid=1&arc=64&os=windows"
@@ -1807,7 +1849,7 @@ fi
 # Function to handle PURPLE uninstallation
 handle_uninstall_purple() {
     # Define the path to the Purple uninstaller
-    purpleun_file="${logged_in_home}/.local/share/Steam/steamapps/compatdata/${1}/pfx/drive_c/Program Files (x86)/NCSOFT/Purple/Uninstall.exe"
+    purpleun_file="${logged_in_home}/.local/share/Steam/steamapps/compatdata/${1}/pfx/drive_c/Program Files (x86)/NC/Purple/Uninstall.exe"
 
     # Call the common uninstallation handler with necessary parameters
     handle_uninstall_common "$1" "$purpleun_file" "/S" "PURPLE Launcher"
@@ -2024,13 +2066,13 @@ process_uninstall_options() {
         fi
         # Uninstall PURPLE Launcher
         if [[ $uninstall_options == *"Uninstall PURPLE Launcher"* ]]; then
-            if [[ -d "${logged_in_home}/.local/share/Steam/steamapps/compatdata/NonSteamLaunchers/pfx/drive_c/Program Files (x86)/NCSOFT" ]]; then
+            if [[ -d "${logged_in_home}/.local/share/Steam/steamapps/compatdata/NonSteamLaunchers/pfx/drive_c/Program Files (x86)/NC" ]]; then
                 handle_uninstall_purple "NonSteamLaunchers"
-                uninstall_launcher "$uninstall_options" "PURPLE Launcher" "$purple_path1" "$purple_path2" "${logged_in_home}/.local/share/Steam/steamapps/compatdata/NonSteamLaunchers/pfx/drive_c/Program Files (x86)/NCSOFT" "" "purple"
+                uninstall_launcher "$uninstall_options" "PURPLE Launcher" "$purple_path1" "$purple_path2" "${logged_in_home}/.local/share/Steam/steamapps/compatdata/NonSteamLaunchers/pfx/drive_c/Program Files (x86)/NC" "" "purple"
                 sed -i '' "${logged_in_home}/.config/systemd/user/env_vars"
-            elif [[ -d "${logged_in_home}/.local/share/Steam/steamapps/compatdata/PURPLELauncher/pfx/drive_c/Program Files (x86)/NCSOFT" ]]; then
+            elif [[ -d "${logged_in_home}/.local/share/Steam/steamapps/compatdata/PURPLELauncher/pfx/drive_c/Program Files (x86)/NC" ]]; then
                 handle_uninstall_purple "PURPLELauncher"
-                uninstall_launcher "$uninstall_options" "PURPLE Launcher" "$purple_path1" "$purple_path2" "${logged_in_home}/.local/share/Steam/steamapps/compatdata/PURPLELauncher/pfx/drive_c/Program Files (x86)/NCSOFT" "" "purple"
+                uninstall_launcher "$uninstall_options" "PURPLE Launcher" "$purple_path1" "$purple_path2" "${logged_in_home}/.local/share/Steam/steamapps/compatdata/PURPLELauncher/pfx/drive_c/Program Files (x86)/NC" "" "purple"
                 sed -i '' "${logged_in_home}/.config/systemd/user/env_vars"
             fi
         fi
@@ -2070,6 +2112,20 @@ process_uninstall_options() {
             fi
         fi
 
+
+
+        if [[ $uninstall_options == *"Uninstall Xodus Nexus"* ]]; then
+            rm -rf "${logged_in_home}/.local/share/applications/Xodus Nexus.AppImage"
+
+            # Clean up/delete its variables from the env_vars file instead of deleting the whole file
+            if [[ -f "${logged_in_home}/.config/systemd/user/env_vars" ]]; then
+                sed -i '/xodusnexus/d' "${logged_in_home}/.config/systemd/user/env_vars"
+            fi
+
+            zenity --info --text="Xodus Nexus has been uninstalled." --width=200 --height=150 &
+            sleep 3
+            killall zenity
+        fi
 
 
 
@@ -2202,6 +2258,7 @@ else
             FALSE "Pokémon Trading Card Game Live" \
             FALSE "Antstream Arcade" \
             FALSE "Big Fish Games Manager" \
+            FALSE "Xodus Nexus" \
             FALSE "RemotePlayWhatever" \
             FALSE "NVIDIA GeForce NOW" \
             FALSE "STOVE Client" \
@@ -2641,6 +2698,12 @@ function install_battlenet {
 }
 
 
+function install_purple {
+    terminate_processes "Setup.exe"
+    sleep 10
+    pkill "PURPLE_Installe"
+}
+
 # Amazon Games specific installation steps
 function install_amazon {
     terminate_processes "Amazon Games.exe"
@@ -2962,7 +3025,7 @@ function install_launcher {
 
 
         #temp ubi fix
-        if [[ "$launcher_name" == "Ubisoft Connect" || "$launcher_name" == "GOG Galaxy" ]]; then
+        if [[ "$launcher_name" == "Ubisoft Connect" || "$launcher_name" == "GOG Galaxy" || "$launcher_name" == "EA App" ]]; then
             for root in \
                 "$HOME/.local/share/Steam" \
                 "$HOME/.steam/steam" \
@@ -3117,7 +3180,7 @@ install_launcher "Pokémon Trading Card Game Live" "PokeTCGLauncher" "$poketcg_f
 install_launcher "Antstream Arcade" "AntstreamLauncher" "$antstream_file" "$antstream_url" "$antstream_file /quiet" "91" "" ""
 
 # Install Purple Launcher
-install_launcher "PURPLE Launcher" "PURPLELauncher" "$purple_file" "$purple_url" "$purple_file /S" "92" "" ""
+install_launcher "PURPLE Launcher" "PURPLELauncher" "$purple_file" "$purple_url" "$purple_file /S" "92" "" "install_purple" true
 
 # Install Plarium Launcher
 install_launcher "Plarium Play" "PlariumLauncher" "$plarium_file" "$plarium_url" "$plarium_file /S" "93" "" ""
@@ -3147,7 +3210,7 @@ echo "99"
 echo "# Checking if Chrome is installed...please wait..."
 
 # Check if user selected any of the options
-if [[ $options == *"Apple TV+"* ]] || [[ $options == *"Super Monkey Ball Online"* ]] || [[ $options == *"Plex"* ]] || [[ $options == *"Crunchyroll"* ]] || [[ $options == *"WebRcade"* ]] || [[ $options == *"WebRcade Editor"* ]] || [[ $options == *"Netflix"* ]] || [[ $options == *"Fortnite"* ]] || [[ $options == *"Venge"* ]] || [[ $options == *"Xbox Game Pass"* ]] || [[ $options == *"Better xCloud"* ]] || [[ $options == *"Geforce Now"* ]] || [[ $options == *"Boosteroid Cloud Gaming"* ]] || [[ $options == *"Amazon Luna"* ]] || [[ $options == *"Hulu"* ]] || [[ $options == *"Tubi"* ]] || [[ $options == *"Disney+"* ]] || [[ $options == *"Amazon Prime Video"* ]] || [[ $options == *"Youtube"* ]] || [[ $options == *"Youtube TV"* ]] || [[ $options == *"Twitch"* ]] || [[ $options == *"Stim.io"* ]] || [[ $options == *"WatchParty"* ]] || [[ $options == *"PokéRogue"* ]] || [[ $options == *"Afterplay.io"* ]] || [[ $options == *"OnePlay"* ]] || [[ $options == *"AirGPU"* ]] || [[ $options == *"CloudDeck"* ]] || [[ $options == *"JioGamesCloud"* ]]; then
+if [[ $options == *"Apple TV+"* ]] || [[ $options == *"Super Monkey Ball Online"* ]] || [[ $options == *"Plex"* ]] || [[ $options == *"Crunchyroll"* ]] || [[ $options == *"WebRcade"* ]] || [[ $options == *"WebRcade Editor"* ]] || [[ $options == *"Netflix"* ]] || [[ $options == *"Fortnite"* ]] || [[ $options == *"Venge"* ]] || [[ $options == *"Xbox Game Pass"* ]] || [[ $options == *"Better xCloud"* ]] || [[ $options == *"Geforce Now"* ]] || [[ $options == *"Boosteroid Cloud Gaming"* ]] || [[ $options == *"Amazon Luna"* ]] || [[ $options == *"Hulu"* ]] || [[ $options == *"Tubi"* ]] || [[ $options == *"Disney+"* ]] || [[ $options == *"Amazon Prime Video"* ]] || [[ $options == *"Youtube"* ]] || [[ $options == *"Youtube TV"* ]] || [[ $options == *"Twitch"* ]] || [[ $options == *"Stim.io"* ]] || [[ $options == *"WatchParty"* ]] || [[ $options == *"PokéRogue"* ]] || [[ $options == *"Pokébonk"* ]] || [[ $options == *"Afterplay.io"* ]] || [[ $options == *"OnePlay"* ]] || [[ $options == *"AirGPU"* ]] || [[ $options == *"CloudDeck"* ]] || [[ $options == *"JioGamesCloud"* ]]; then
 
     # User selected one of the options
     echo "User selected one of the options"
@@ -3256,7 +3319,85 @@ fi
 
 
 
-echo "99.4"
+#Other Applications
+if [[ $options == *"RemotePlayWhatever"* ]]; then
+    # Set the directory path
+    DIRECTORY="${logged_in_home}/.local/share/applications"
+
+    # Check if the directory exists
+    if [ ! -d "$DIRECTORY" ]; then
+        mkdir -p "$DIRECTORY"
+    fi
+
+    # Get the latest release URL for RemotePlayWhatever
+    RELEASE_URL=$(curl -s https://api.github.com/repos/m4dEngi/RemotePlayWhatever/releases/latest | grep -o 'https://github.com/m4dEngi/RemotePlayWhatever/releases/download/.*RemotePlayWhatever.*\.AppImage')
+
+    # Download the latest RemotePlayWhatever AppImage
+    wget -P "$DIRECTORY" "$RELEASE_URL"
+
+    # Get the downloaded file name
+    DOWNLOADED_FILE=$(basename "$RELEASE_URL")
+
+    # Rename the downloaded file
+    mv "$DIRECTORY/$DOWNLOADED_FILE" "$DIRECTORY/RemotePlayWhatever"
+
+    # Make the file executable
+    chmod +x "$DIRECTORY/RemotePlayWhatever"
+
+    echo "RemotePlayWhatever downloaded, renamed to Remote Play Whatever, made executable, created in $DIRECTORY"
+
+    # Create a new .desktop file
+    echo "[Desktop Entry]
+    Type=Application
+    Exec=$DIRECTORY/RemotePlayWhatever \"--appid 0\"
+    Name=RemotePlayWhatever
+    Icon=$DIRECTORY/RemotePlayWhatever" > "$DIRECTORY/RemotePlayWhatever.desktop"
+
+    # Make the .desktop file executable
+    chmod +x "$DIRECTORY/RemotePlayWhatever.desktop"
+
+    steamos-add-to-steam "$DIRECTORY/RemotePlayWhatever.desktop"
+    sleep 5
+    echo "added RemotePlayWhatever to steamos"
+fi
+
+
+
+
+# Xodus Nexus
+if [[ $options == *"Xodus Nexus"* ]]; then
+    DIRECTORY="${logged_in_home}/.local/share/applications"
+    mkdir -p "$DIRECTORY"
+
+    # Get the latest Xodus Nexus AppImage URL
+    RELEASE_URL=$(curl -fsSL \
+        https://api.github.com/repos/domsvoboda/xodus-nexus/releases/latest |
+        grep -oE 'https://[^"]*Xodus-Nexus-[^"]*x86_64\.AppImage' |
+        head -n 1)
+
+    if [[ -z "$RELEASE_URL" ]]; then
+        echo "Failed to find the Xodus Nexus AppImage release."
+    fi
+
+    # Set the clean, unified filename
+    TARGET_FILE="$DIRECTORY/Xodus Nexus.AppImage"
+
+    # Remove any existing older version to ensure it always replaces with the latest
+    if [[ -f "$TARGET_FILE" ]]; then
+        rm -f "$TARGET_FILE"
+    fi
+
+    # Download and save it directly under the clean new name
+    wget -O "$TARGET_FILE" "$RELEASE_URL"
+
+    # Make it executable
+    chmod +x "$TARGET_FILE"
+
+    echo "Xodus Nexus updated and downloaded to $TARGET_FILE"
+fi
+
+
+echo "99.5"
 echo "# Checking if Ludusavi is installed...please wait..."
 
 # AutoInstall Ludusavi
@@ -3602,6 +3743,19 @@ eaapp_path1="${logged_in_home}/.local/share/Steam/steamapps/compatdata/NonSteamL
 eaapp_path2="${logged_in_home}/.local/share/Steam/steamapps/compatdata/TheEAappLauncher/pfx/drive_c/users/steamuser/Downloads/EAappInstaller.exe"
 check_and_write "repaireaapp" "$eaapp_path1" "$eaapp_path2" "NonSteamLaunchers" "TheEAappLauncher" "" "repaireaapp"
 
+
+
+# Xodus Nexus (Native AppImage - No Steam Compatdata needed)
+xoduspath1="${logged_in_home}/.local/share/applications/Xodus Nexus.AppImage"
+if [[ -f "$xoduspath1" ]]; then
+    echo "export xodusnexusshortcutdirectory=\"${xoduspath1}\"" >> "${logged_in_home}/.config/systemd/user/env_vars"
+    echo "export xodusnexuslaunchoptions=" >> "${logged_in_home}/.config/systemd/user/env_vars"
+    echo "export xodusnexusstartingdir=\"$(dirname "${xoduspath1}")\"" >> "${logged_in_home}/.config/systemd/user/env_vars"
+    echo "Xodusnexus Launcher found at ${xoduspath1}"
+else
+    echo "Xodusnexus Launcher not found"
+fi
+
 # End of writing to env_vars
 
 # Set the env_vars variable
@@ -3611,48 +3765,6 @@ fi
 
 
 
-
-#Other Applications
-if [[ $options == *"RemotePlayWhatever"* ]]; then
-    # Set the directory path
-    DIRECTORY="${logged_in_home}/.local/share/applications"
-
-    # Check if the directory exists
-    if [ ! -d "$DIRECTORY" ]; then
-        mkdir -p "$DIRECTORY"
-    fi
-
-    # Get the latest release URL for RemotePlayWhatever
-    RELEASE_URL=$(curl -s https://api.github.com/repos/m4dEngi/RemotePlayWhatever/releases/latest | grep -o 'https://github.com/m4dEngi/RemotePlayWhatever/releases/download/.*RemotePlayWhatever.*\.AppImage')
-
-    # Download the latest RemotePlayWhatever AppImage
-    wget -P "$DIRECTORY" "$RELEASE_URL"
-
-    # Get the downloaded file name
-    DOWNLOADED_FILE=$(basename "$RELEASE_URL")
-
-    # Rename the downloaded file
-    mv "$DIRECTORY/$DOWNLOADED_FILE" "$DIRECTORY/RemotePlayWhatever"
-
-    # Make the file executable
-    chmod +x "$DIRECTORY/RemotePlayWhatever"
-
-    echo "RemotePlayWhatever downloaded, renamed to Remote Play Whatever, made executable, created in $DIRECTORY"
-
-    # Create a new .desktop file
-    echo "[Desktop Entry]
-    Type=Application
-    Exec=$DIRECTORY/RemotePlayWhatever \"--appid 0\"
-    Name=RemotePlayWhatever
-    Icon=$DIRECTORY/RemotePlayWhatever" > "$DIRECTORY/RemotePlayWhatever.desktop"
-
-    # Make the .desktop file executable
-    chmod +x "$DIRECTORY/RemotePlayWhatever.desktop"
-
-    steamos-add-to-steam "$DIRECTORY/RemotePlayWhatever.desktop"
-    sleep 5
-    echo "added RemotePlayWhatever to steamos"
-fi
 
 
 # Set Chrome options based on user's selection
@@ -3684,6 +3796,7 @@ declare -A services=(
     ["Venge"]="venge|https://venge.io"
     ["Super Monkey Ball Online"]="monkey|https://monkeyball-online.pages.dev"
     ["PokéRogue"]="pokerogue|https://pokerogue.net"
+    ["Pokébonk"]="pokebonk|https://pokebonk.com"
     ["Boosteroid Cloud Gaming"]="boosteroid|https://cloud.boosteroid.com"
     ["WebRcade"]="webrcade|https://play.webrcade.com"
     ["WebRcade Editor"]="webrcadeedit|https://editor.webrcade.com"
@@ -3848,22 +3961,19 @@ if [[ -n "$userdata_folder" ]]; then
         mkdir -p "$backup_dir"
 
         # Create backup of shortcuts.vdf file
-		cp "$shortcuts_vdf_path" "$backup_dir/shortcuts.vdf.bak_$(date +%m-%d-%Y_%H:%M:%S)"
+        cp "$shortcuts_vdf_path" "$backup_dir/shortcuts.vdf.bak_$(date +%m-%d-%Y_%H:%M:%S)"
     else
         # Find config directory for current user
         config_dir=$(find "$userdata_folder" -maxdepth 1 -type d -name config)
 
         # Check if config_dir is not empty
         if [[ -n "$config_dir" ]]; then
-            # Create new shortcuts.vdf file at expected location for current user
-            touch "$config_dir/shortcuts.vdf"
-            shortcuts_vdf_path="$config_dir/shortcuts.vdf"
+            # Config directory already exists
+            :
         else
-            # Create new config directory and new shortcuts.vdf file at expected location for current user
+            # Create new config directory for current user
             mkdir "$userdata_folder/config/"
-            touch "$userdata_folder/config/shortcuts.vdf"
             config_dir="$userdata_folder/config/"
-            shortcuts_vdf_path="$config_dir/shortcuts.vdf"
         fi
     fi
 else

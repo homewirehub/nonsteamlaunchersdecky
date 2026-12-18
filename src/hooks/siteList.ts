@@ -48,6 +48,14 @@ export const sitesList = [
     urlimage: 'https://cdn2.steamgriddb.com/hero_thumb/6458ed5e1bb03b8da47c065c2f647b26.jpg'
   },
   {
+    name: 'xodusNexus',
+    label: 'Xodus Nexus',
+    URL: '',
+    streaming: false,
+    enabled: false,
+    urlimage: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTFBrjnf8RbCh_HKlbSS0ZbM8cXb4STnruLcHVOBSfIa-ZogdRHyo1glAs&s=10'
+  },
+  {
     name: 'legacyGames',
     label: 'Legacy Games',
     URL: '',
@@ -62,6 +70,14 @@ export const sitesList = [
     streaming: false,
     enabled: false,
     urlimage: 'https://i.pcmag.com/imagery/reviews/044PXMK6FlED1dNwOXkecXV-4.fit_scale.size_1028x578.v1597354669.jpg'
+  },
+  {
+    name: 'purpleLauncher',
+    label: 'PURPLE Launcher',
+    URL: '',
+    streaming: false,
+    enabled: false,
+    urlimage: 'https://media.mmorpg.com/images/heroes/posts/130366.jpg?cb=F126C2B6FD7D56BCC663A19906276745'
   },
   {
     name: 'humbleGames',
@@ -152,6 +168,22 @@ export const sitesList = [
     urlimage: 'https://cdn2.steamgriddb.com/thumb/99778cb32ccfe54604d7aa2bc412b367.jpg'
   },
   {
+    name: 'heroicGamesLauncher',
+    label: 'Heroic Games Launcher',
+    URL: '',
+    streaming: false,
+    enabled: false,
+    urlimage: 'https://raw.githubusercontent.com/Heroic-Games-Launcher/HeroicGamesLauncher/main/public/icon.png'
+  },
+  {
+    name: 'prismLauncher',
+    label: 'Prism Launcher',
+    URL: '',
+    streaming: false,
+    enabled: false,
+    urlimage: 'https://raw.githubusercontent.com/PrismLauncher/PrismLauncher/develop/program_info/org.prismlauncher.PrismLauncher.svg'
+  },
+  {
     name: 'gryphlink',
     label: 'Gryphlink',
     URL: '',
@@ -180,6 +212,7 @@ export const sitesList = [
     label: 'Hytale',
     URL: '',
     streaming: false,
+    x86Only: true,
     enabled: false,
     urlimage: 'https://cdn2.steamgriddb.com/thumb/8474b278f3d751b0a743e97ff395d23a.jpg'
   },
@@ -188,6 +221,7 @@ export const sitesList = [
     label: 'NVIDIA GeForce NOW',
     URL: '',
     streaming: false,
+    x86Only: true,
     enabled: false,
     urlimage: 'https://cdn2.steamgriddb.com/hero_thumb/b2619bbe281deeefea3675dfed719fd7.jpg'
   },
@@ -226,7 +260,7 @@ export const sitesList = [
   },
   {
     name: 'fortnite',
-    label: 'Fortnite (xCloud)',
+    label: 'Fortnite',
     URL: 'https://www.xbox.com/en-US/play/games/fortnite/BT5P2X999VH2',
     streaming: true,
     enabled: false,
@@ -255,6 +289,14 @@ export const sitesList = [
     streaming: true,
     enabled: false,
     urlimage: 'https://cdn2.steamgriddb.com/thumb/a2ef91e05d923e48e5f1ad1826cb77de.jpg'
+  },
+  {
+    name: 'pokebonk',
+    label: 'Pokébonk',
+    URL: 'https://www.pokebonk.com',
+    streaming: true,
+    enabled: false,
+    urlimage: 'https://retrogems.fr/wp-content/uploads/2026/10/pokebonk-1024x576.jpg'
   },
   {
     name: 'geforceNow',

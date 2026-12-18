@@ -3,6 +3,7 @@ import subprocess
 import decky_plugin
 import platform
 from scanners.game_tracker import track_game
+from scanners.host_arch import FLATPAK_ARCH
 
 def flatpak_scanner(logged_in_home, create_new_entry):
 
@@ -38,7 +39,7 @@ def flatpak_scanner(logged_in_home, create_new_entry):
             "id": "com.moonlight_stream.Moonlight",
             "display_name": "Moonlight Game Streaming",
             "launch_options": lambda app_id: (
-                "run --branch=stable --arch=x86_64 --command=moonlight "
+                f"run --branch=stable --arch={FLATPAK_ARCH} --command=moonlight "
                 f"{app_id}"
             )
         },
@@ -49,6 +50,11 @@ def flatpak_scanner(logged_in_home, create_new_entry):
                 "run --branch=master --arch=x86_64 --command=hytale-launcher-wrapper "
                 f"{app_id}"
             )
+        },
+        {
+            "id": "org.prismlauncher.PrismLauncher",
+            "display_name": "Prism Launcher",
+            "launch_options": lambda app_id: f"run {app_id}"
         }
     ]
 

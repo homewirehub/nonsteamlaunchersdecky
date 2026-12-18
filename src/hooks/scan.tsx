@@ -2,7 +2,11 @@ import { createShortcut, updateShortcut } from "./createShortcut";
 import { notify } from "./notify";
 
 async function handleGameMessage(message: any) {
-    if (message.Update) {
+    // Two kinds of update records exist: our self-heal for a renamed
+    // executable carries a StartDir and goes to updateShortcut; upstream's
+    // "NSL changed its default target or launch options" record has none
+    // and is applied by the Update branch inside createShortcut.
+    if (message.Update && message.StartDir !== undefined) {
         await updateShortcut(message);
     } else {
         await createShortcut(message);

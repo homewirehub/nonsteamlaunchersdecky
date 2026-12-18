@@ -19,6 +19,9 @@ TARGET_TITLE3 = "Steam Big Picture Mode"
 
 
 
+
+
+
 THEMEMUSIC_CODE = r"""
 (function () {
     "use strict";
@@ -32,6 +35,7 @@ THEMEMUSIC_CODE = r"""
     const MAX_SESSION_SONGS = 10;
 
     const sessionSongQueues = new Map();
+    const sessionSearchCache = new Map();
     const reactPropsKeys = new WeakMap();
     const reactFiberKeys = new WeakMap();
 
@@ -330,80 +334,65 @@ THEMEMUSIC_CODE = r"""
     const getDesktopGameRunning = () => checkGameRunning(getDesktopControlState);
     const getGameModeGameRunning = () => checkGameRunning(getGameModeControlState);
 
-    async function fetchSearchResults(query) {
-        const EXCLUDED_PATTERNS = /\b(how\s+to\s+play|tutorial|guitar\s+lesson|piano\s+lesson|cover|remix)\b/i;
+    const EXCLUDED_PATTERNS = /\b(how\s+to\s+play|tutorial|guitar\s+lesson|piano\s+lesson|cover|remix)\b/i;
+    async function ytSearch(query, limit = 20) {
+        const api = new URL("https://yt.chocolatemoo53.com/api/v1/search");
+        api.searchParams.set("q", query);
+        api.searchParams.set("type", "video");
 
         try {
-            const r = await fetch("https://search.tiago.zip/api", {
-                method: "POST",
-                mode: "cors",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ query, type: "web", page: 0 })
-            });
+            const response = await fetch(api);
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
 
-            if (!r.ok) return [];
+            const data = await response.json();
+            const videos = [];
+            for (const v of data) {
+                if (v.type !== "video" || !v.videoId) continue;
 
-            const data = await r.json();
-            const results = data.results?.web?.results || [];
-            const parsedResults = [];
+                const title = v.title || "";
+                const channel = v.author || "";
 
-            for (const result of results) {
-                const { title = "", url = "", description = "", snippet = "" } = result;
-
-                if (url.match(/(\/playlist\?|\/channel\/|\/@|\/shorts\/)/)) continue;
-
-                const fullText = `${title} ${description} ${snippet}`;
+                const fullText = `${title} ${channel}`;
                 if (EXCLUDED_PATTERNS.test(fullText)) continue;
 
-                let parsed;
-                try { parsed = new URL(url); } catch { continue; }
+                videos.push({
+                    title,
+                    channel,
+                    videoId: v.videoId,
+                    url: `https://www.youtube.com/watch?v=${v.videoId}`
+                });
 
-                let videoId = null;
-                const host = parsed.hostname;
-                const pathParts = parsed.pathname.split("/").filter(Boolean);
-
-                if (["www.youtube.com", "youtube.com", "music.youtube.com"].includes(host)) {
-                    if (parsed.pathname === "/watch") videoId = parsed.searchParams.get("v");
-                    else if (pathParts.length === 2 && pathParts[0] === "watch") videoId = pathParts[1];
-                } else if (host === "youtu.be" && pathParts.length === 1) {
-                    videoId = pathParts[0];
-                }
-
-                if (videoId && YOUTUBE_ID_REGEX.test(videoId)) {
-                    parsedResults.push({
-                        title,
-                        videoId,
-                        url: `https://www.youtube.com/watch?v=${videoId}`
-                    });
-                }
+                if (videos.length >= limit) break;
             }
-            return parsedResults;
-        } catch {
+
+            return videos;
+        } catch (error) {
+            console.error("Search failed:", error);
             return [];
         }
     }
 
     async function findYouTubeVideo(gameName) {
         const searches = [
-            `${gameName} Game Theme Music site:youtube.com`,
-            `${gameName} Original Theme site:youtube.com`,
-            `${gameName} Main Theme site:youtube.com`,
-            `${gameName} Original Main Theme site:youtube.com`
+            `${gameName} Game Theme Music`
         ];
 
         for (const query of searches) {
-            const results = await fetchSearchResults(query);
+            const results = await ytSearch(query, 1);
             if (results.length > 0) return results[0];
         }
         return null;
     }
 
     async function findYouTubeVideos(gameName) {
+        if (sessionSearchCache.has(gameName)) {
+            return sessionSearchCache.get(gameName);
+        }
+
         const searches = [
-            `${gameName} Game Theme Music site:youtube.com`,
-            `${gameName} Original Theme site:youtube.com`,
-            `${gameName} Main Theme site:youtube.com`,
-            `${gameName} Original Main Theme site:youtube.com`
+            `${gameName} Game Theme Music`
         ];
 
         const songs = [];
@@ -412,7 +401,7 @@ THEMEMUSIC_CODE = r"""
         for (const query of searches) {
             if (songs.length >= MAX_SESSION_SONGS) break;
 
-            const results = await fetchSearchResults(query);
+            const results = await ytSearch(query, MAX_SESSION_SONGS);
             for (const song of results) {
                 if (songs.length >= MAX_SESSION_SONGS) break;
                 if (!seen.has(song.videoId)) {
@@ -421,8 +410,11 @@ THEMEMUSIC_CODE = r"""
                 }
             }
         }
+
+        sessionSearchCache.set(gameName, songs);
         return songs;
     }
+
 
     function createYTPlayer(videoId) {
         if (!videoId) return;
@@ -593,10 +585,10 @@ THEMEMUSIC_CODE = r"""
         const current = getCurrentGame();
         if (!current || String(current.appid) !== appid || !isThemeMusicAllowed(game)) return;
 
-        startSong(game, song.videoId);
-
-        cacheVideo(game, song);
-        setCurrentlyPlaying(game, song.videoId);
+        // Session-only playback update (No local storage write)
+        currentVideoId = song.videoId;
+        currentQuery = game.name;
+        createYTPlayer(song.videoId);
 
         selectedSong = {
             name: getThemeKey(game.name),
@@ -604,6 +596,7 @@ THEMEMUSIC_CODE = r"""
         };
 
         updateButtonsUI();
+        showInlineMessage("Don't like it? Hold 🎵 to 📋/💾.");
     }
 
     function handleDetectedGame(game) {
@@ -838,60 +831,60 @@ THEMEMUSIC_CODE = r"""
     };
 
     const updateButtonsUI = () => {
-            if (!buttons.mute) return;
-        
-            const isMasterEnabled = masterMusicEnabled();
-        
-            const otherButtons = [buttons.left, buttons.music, buttons.right];
-            otherButtons.forEach(btn => {
-                if (btn) {
-                    btn.style.display = isMasterEnabled ? "" : "none";
-                }
-            });
-        
-            navNodes.forEach(node => {
-                const isCollapsible = otherButtons.some(btn => node.m_element === btn);
-                if (isCollapsible) {
-                    try {
-                        node.SetProperties({
-                            layout: node.m_Properties?.layout ?? 0,
-                            focusable: isMasterEnabled,
-                            preferredFocus: false,
-                            autoFocus: false,
-                            noFocusRing: node.m_Properties?.noFocusRing ?? true,
-                            navKey: node.m_Properties?.navKey
-                        });
-                    } catch {}
-    
-                    if (!isMasterEnabled) {
-                        if (document.activeElement && otherButtons.includes(document.activeElement)) {
-                            buttons.mute?.focus();
-                        }
-                    }
-                }
-            });
-        
-            const muteSpan = buttons.mute.querySelector("span");
-            if (muteSpan) muteSpan.textContent = getMasterMuteIcon();
-            buttons.mute.setAttribute("aria-label", isMasterEnabled ? "Disable master theme music" : "Enable master theme music");
-        
-            if (isMasterEnabled && buttons.music) {
-                const musicSpan = buttons.music.querySelector("span");
-                if (musicSpan) {
-                    if (isHoldingMusic && holdStarted) {
-                        musicSpan.textContent = selectedSong?.videoId ? "💾" : "📋";
-                        buttons.music.setAttribute("aria-label", selectedSong?.videoId ? "Release to save this theme song" : "Release to paste a YouTube link");
-                    } else {
-                        musicSpan.textContent = getMusicActionIcon();
-                        buttons.music.setAttribute("aria-label", currentGameMuted() ? "Unmute this game's theme music" : "Mute this game's theme music");
+        if (!buttons.mute) return;
+
+        const isMasterEnabled = masterMusicEnabled();
+
+        const otherButtons = [buttons.left, buttons.music, buttons.right];
+        otherButtons.forEach(btn => {
+            if (btn) {
+                btn.style.display = isMasterEnabled ? "" : "none";
+            }
+        });
+
+        navNodes.forEach(node => {
+            const isCollapsible = otherButtons.some(btn => node.m_element === btn);
+            if (isCollapsible) {
+                try {
+                    node.SetProperties({
+                        layout: node.m_Properties?.layout ?? 0,
+                        focusable: isMasterEnabled,
+                        preferredFocus: false,
+                        autoFocus: false,
+                        noFocusRing: node.m_Properties?.noFocusRing ?? true,
+                        navKey: node.m_Properties?.navKey
+                    });
+                } catch {}
+
+                if (!isMasterEnabled) {
+                    if (document.activeElement && otherButtons.includes(document.activeElement)) {
+                        buttons.mute?.focus();
                     }
                 }
             }
-        
-            if (!isMasterEnabled || !isHoldingMusic || !holdStarted) {
-                if (message) message.style.display = "none";
+        });
+
+        const muteSpan = buttons.mute.querySelector("span");
+        if (muteSpan) muteSpan.textContent = getMasterMuteIcon();
+        buttons.mute.setAttribute("aria-label", isMasterEnabled ? "Disable master theme music" : "Enable master theme music");
+
+        if (isMasterEnabled && buttons.music) {
+            const musicSpan = buttons.music.querySelector("span");
+            if (musicSpan) {
+                if (isHoldingMusic && holdStarted) {
+                    musicSpan.textContent = selectedSong?.videoId ? "💾" : "📋";
+                    buttons.music.setAttribute("aria-label", selectedSong?.videoId ? "Release to save this theme song" : "Release to paste a YouTube link");
+                } else {
+                    musicSpan.textContent = getMusicActionIcon();
+                    buttons.music.setAttribute("aria-label", currentGameMuted() ? "Unmute this game's theme music" : "Mute this game's theme music");
+                }
             }
-        };
+        }
+
+        if (!isMasterEnabled || (!isHoldingMusic && !holdStarted && !message?.textContent)) {
+            if (message) message.style.display = "none";
+        }
+    };
 
     let isNavigating = false;
     const setNavigationBusy = (busy) => {
@@ -1249,10 +1242,8 @@ THEMEMUSIC_CODE = r"""
     injectButtons();
     processGameState();
 
-})();"""
-
-
-
+})();
+"""
 
 
 
@@ -1410,6 +1401,8 @@ eval_id_counter = itertools.count(1000)
 
 
 
+
+### METADATA ONLY
 
 ### METADATA ONLY
 METADATA_CODE = r"""
@@ -1579,14 +1572,18 @@ METADATA_CODE = r"""
     }
 
     async function hltbSearch(query) {
-        const r = await fetch("https://search.tiago.zip/api", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ query, type: "web", page: 0 })
-        });
-        if (!r.ok) throw new Error();
-        const data = await r.json();
-        return data.results?.web?.results || [];
+        try {
+            const r = await fetch("https://search.tiago.zip/api", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ query, type: "web", page: 0 })
+            });
+            if (!r.ok) return [];
+            const data = await r.json();
+            return data.results?.web?.results || [];
+        } catch {
+            return [];
+        }
     }
 
     function getMainStory(result) {

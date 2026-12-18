@@ -20,6 +20,7 @@ Covered:
 """
 
 import ast
+import shlex
 import logging
 import os
 import platform
@@ -75,8 +76,10 @@ def load_scanner_env(home):
         "logged_in_home": home,
         "steamid3": STEAMID3,
         "_shortcuts_vdf_error": False,
+        "shlex": shlex,
+        "decky_shortcuts": {},
     }
-    exec(extract(SCANNER, {"ShortcutsVdfError", "check_if_shortcut_exists",
+    exec(extract(SCANNER, {"ShortcutsVdfError", "check_if_shortcut_exists", "is_wrapped_duplicate",
                             "normalize_shortcut_exe", "normalize_shortcut_dir", "normalize_shortcut_options"}), g)
     return g
 
